@@ -280,3 +280,73 @@ MoodyBot `notes/night14/inside_test.py`: hall (label inside) <-> lane (outside) 
   read full effect (`r_ssdoFadeoutBegin` 2005, `r_ssdoFadeoutEnd` 4100, bounce 1.15), so the room light ran on an outdoor picture;
   the state line before is `inside` at 21:37:56, the next one `under` at 21:48:49. Fix to test: ask at
   `System.GetViewCameraPos()` when it is far from the player.
+
+## 24. What knows that a place is inside: 218 places on three maps (2026-12-23 10:32-10:59, night 15 I0 / I1)
+MoodyBot `notes/night15/` (`points.py`, `probe.py`, `evalsig.py`, `tune.py`). Places = where the game itself puts people and beds
+(a third drawn at random, the rest where the offline signals disagree, outdoors next to houses, camps, the Ratajice fortress, the user's
+marks). At each one all signals were read and three pictures taken (ahead, behind, up); the truth was judged on the pictures only, before
+any signal was looked at: 72 closed rooms, 99 open air, 29 under a roof with open sides, 9 closed tents (1 unclear, 8 lost their picture).
+
+| signal | rooms found | open air wrong | under a roof | tents |
+|---|---|---|---|---|
+| label `interior` (the switch until now) | 38 of 72 | 2 of 99 | 2 of 29 | 4 of 9 |
+| `System.IsPointIndoors` | 0 | 0 | 0 | 0 |
+| sound zone with a damping value around the listener | 45 | 5 | 1 | 4 |
+| env probe box below 4000 m3 around the head | 65 | 5 | 8 | 7 |
+| roof: 4 of 5 rays up hit ("under" since 2026-12-21) | 72 | 13 | 26 | 9 |
+| 13 rays up: at least 12 hit | 72 | 1 | 15 | 9 |
+| **13 up >= 12 and 12 to the sides >= 11 (20 m)** | **71** | **0** | **5** | **8** |
+| **the same, or label with 4 of 5 roof rays** | **72** | **0** | **7** | **8** |
+
+- On the plain random sample (33 rooms, 17 open) the label finds 25 rooms, the rays all 33; the table above is harder on the label than an
+  average walk, because places were drawn where signals disagree.
+- **The rule holds on a map it was not chosen on**: picked without Kuttenberg 45 of 48 rooms and 1 of 63 open places wrong, without Trosky
+  11 of 12 / 0 of 33, without the monastery 11 of 12 / 0 of 3.
+- **The eight places whose pictures were lost, taken again the same day** (14:13, judged after the rule was fixed): 7 rooms and 1 open place, all right.
+  All 217 judged places: rays or label with roof 79 of 79 rooms, 0 of 100 open places; the label alone 45 and 2.
+- What the label misses: the whole Ratajice fortress, the monastery (refectories, dormitory, infirmary, church), a mine house, single
+  houses and workshops. Its two false alarms are a burnt ruin and a rock overhang; both lack a roof, so "label and roof" drops them.
+- Fewer rays do worse: 5 up + 6 sides miss 4 rooms, 9 up + 6 sides miss 1 and take 8 porches.
+- Closed tents read as rooms. Fine for the light, wrong for the rain sound (cloth): the rain fix needs the roof's material.
+- `ent_static` rays only see what is loaded around the player; a camera far away from him gets no hits = outside.
+
+## 25. The new switch in game (2026-12-23 11:17-11:22, night 15 I2, hotloaded, Kuttenberg pool save)
+`MoodyBot/notes/night15/switch_test.py`; the switch now asks at the camera, rays + label with roof, doorway memory (in at 12 up / 11 sides,
+out below 10 / 9, since corrected, see the last point), command `mi_why`.
+- **Places**: 8 of 8 closed rooms inside with full weight, the council hall and the fortress rooms (no label) among them; 4 of 4 open places
+  without the light, two of them under deep eaves read "under". A roofed yard, a gate niche and a lean-to read inside, as in §24.
+- **Doorways**: the camera moved through five doors in 0.5 m steps, out and back: one change per way (with one "under" step in between at
+  four doors), no flicker. The change comes 0.5-1 m outside the door, on the way in at the door or the first step behind it.
+- **Quest scene** (bug of §23): player in the hall, free camera outdoors 80 m away: outside, weight 0; back at the player: inside again.
+- **Cost**: one look (30 rays + label) 0.16 ms, every 2 s.
+- **Roof material** (`hit.surface`, `System.GetSurfaceTypeNameById`): houses `mat_wood`, `mat_thatch`, `mat_plaster`, `mat_rock`; tents
+  `mat_fabric_items`, one tent type `mat_player_only`. So cloth can be told from a roof (needed for the rain sound).
+- **Corrected the same day**: with "out below 10 / 9" a player who stops under deep eaves right after leaving a house stays "inside" (4 of the 99
+  open places, found by the rain test: the tower of the Ratajice fortress). Now out below 12 / 10: 0 of 99, and the five recorded doorways
+  still give one change per way. Seen in game with the mod installed, not hotloaded (14:12): 5 rooms inside with full weight, 4 places under deep
+  eaves straight after a room "under" without the light, the courtyard outside.
+
+## 26. The game's shadow close to the camera, `ML_NEAR` (2026-12-23 13:40-13:49, night 15 F2b, dev pak `b3ff3f30`)
+- New tuning value `ML_NEAR` (metres, 0 = off): the game's shadow up to that distance, ours full at twice it. In a dev pak the fraction of the strength
+  dial sets it live (`r_ssdoFadeoutEnd` 4100.1 = 1 m), tour `near` in `tools/tour.py`. In `work/` only, not in the patch.
+- Seven people at 0.9 m, one launch, same place for all steps; median gain of the dark pixels, new everywhere / 1 m / 2 m / 3 m:
+  tavern Grunta 1.75 / 1.69 / 1.45 / 1.19, tavern Miskovice 1.73 / 1.47 / 1.45 / 1.33, mill 2.10 / 1.56 / 1.48 / 1.74. So the fade does what it should,
+  and 1 m keeps most of the room's gain.
+- **No verdict on faces**: only two of the seven cameras had a face in the picture (farm trader, miller's son), and both move between the steps. Three
+  steps of each (game / new / 1 m) go to the user as blind HDR10 clips. 1 m is the candidate, adopted only after the user's look.
+- **First clips badly cut** (user, same day): the farm trader ducked out of one panel, and in the mill clip the light was still settling: each panel began
+  2.7 s after the switch and the game's eye adaptation needs longer. The user's lean on the mill ("A works best" = new shadow everywhere, not the
+  near fade) therefore counts little.
+- **Taken again** (15:09-15:20): people chosen on scout pictures, slow motion (`t_Scale` 0.1) so the pose hardly changes, 8 s per step, control step equal to
+  the first (x 1.00). Face region, new / new with 1 m against the game's shadow: helper in the mill dark parts x 2.74 / 2.17, bailiff 1.49 / 1.25 (lit
+  1.27 / 1.15), hooded trader 1.39 / 1.37. Three blind stills sent (`MoodyBot/notes/night15/phone2/`, key `phone2_key.json`).
+- **The user's verdict on these (15:50, blind): the new shadow everywhere wins.** Helper: B = new. Bailiff: A = new. Hooded trader: no winner, "C looks odd,
+  not sure why" = the game's shadow (his eyes are shut in that panel, which may be the reason). The near fade was never picked. So `ML_NEAR` is
+  dropped: removed from `work/` and the tour (kept in `notes/near_spike/`), the winner `b50p10` stays as it is. This also settles the faces of §22 (worse in
+  2 of 3), which came from takes with moving people.
+
+## 27. Play build with the new inside switch installed; timers and loads (2026-12-23 19:05-19:13)
+- `play.py install` with the ray switch of §24-25 for the user's play test. In game: three rooms of the Ratajice fortress inside (weight 1), three places outside 0, a closed
+  tent inside (as in §25).
+- Timer ids start again at 1 when a save is loaded (Indoor Rain Fix FINDINGS §16). The key timer of the play build killed its old id and with it another mod's new timer: now
+  it only forgets it. The switch looks 6, 10, 16 and 35 s after a load whether its poll still runs.

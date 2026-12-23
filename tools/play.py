@@ -50,7 +50,7 @@ do
 	end
 	local started = M.OnGameplayStarted
 	function M:OnGameplayStarted()
-		if M.keyTimer then pcall(Script.KillTimer, M.keyTimer) end
+		-- never kill an id from before the load: ids start again at 1, it would hit another mod's new timer (FINDINGS 27)
 		M.keyTimer = Script.SetTimer(1000, M.Keys)
 		started(M)
 	end

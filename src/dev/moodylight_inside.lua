@@ -1,10 +1,11 @@
 -- MoodyLight dev prototype (night 14, block L2): new corner shadow and more bounce light only inside buildings.
 -- Needs the dev pak (ML_LIVE 1). Installed as a mod of its own by tools/play.py, not released yet, nothing is saved.
--- Inside = the player stands in an area with the label "interior" (also used by MoodyWeather). The state is polled
--- every POLL_MS; only while it changes a short fade runs (FADE_MS in steps of STEP_MS).
--- Under a roof but outside the label = "under" (5 rays up, see M.Roof): logged for the marker in tools/light.ahk and
--- the inside-signal harvest, the light treats it as outside.
--- Console:mi_status, mi_on, mi_off, mi_set <bounce> <shadow %>, mi_force in|out|auto. Log tag [MoodyLight].
+-- Inside = a closed room around the CAMERA (quest scenes park the player elsewhere): 13 rays up and 12 to the sides
+-- against static objects, or the area label "interior" with a roof above. Night 15: 72 of 72 rooms, 0 of 99 open places;
+-- the label alone 38 of 72 (docs/FINDINGS.md section 24). The state is polled every POLL_MS; only while it changes a
+-- short fade runs (FADE_MS in steps of STEP_MS).
+-- A roof without walls = "under": logged for the marker in tools/light.ahk, the light treats it as outside.
+-- Console: mi_why, mi_status, mi_on, mi_off, mi_set <bounce> <shadow %>, mi_force in|out|auto. Log tag [MoodyLight].
 
 MoodyInside = MoodyInside or {}
 local M = MoodyInside
@@ -26,39 +27,55 @@ local function get(name)
 	return tonumber(v)
 end
 
--- true / false, nil = cannot be told (no player, call missing): then nothing changes
-function M.Inside()
-	if M.force == "in" then return true elseif M.force == "out" then return false end
-	local X = XGenAIModule
-	if not player or not X or type(X.IsPointInAreaWithLabel) ~= "function" then return nil end
-	local okP, pos = pcall(player.GetPos, player)
-	if not okP or not pos then return nil end
-	local ok, r = pcall(X.IsPointInAreaWithLabel, pos, "interior")
-	if not ok then return nil end
-	return r == true or r == 1
+-- Rays from the eye: straight up, 4 tilted 20 deg, 8 tilted 45 deg; 12 to the sides every 30 deg.
+local UP_LEN, SIDE_LEN = 25, 20
+local UP, SIDE = { { 0, 0, UP_LEN } }, {}
+for i = 0, 3 do local a = i * math.pi / 2 UP[#UP + 1] = { 8.5 * math.cos(a), 8.5 * math.sin(a), 23.5 } end
+for i = 0, 7 do local a = i * math.pi / 4 UP[#UP + 1] = { 17.7 * math.cos(a), 17.7 * math.sin(a), 17.7 } end
+for i = 0, 11 do local a = i * math.pi / 6 SIDE[#SIDE + 1] = { SIDE_LEN * math.cos(a), SIDE_LEN * math.sin(a), 0 } end
+-- in: at least IN_UP and IN_SIDE rays hit; out again only below OUT_UP or OUT_SIDE, so a doorway does not flicker. A wider
+-- margin (10 / 9) kept "inside" under deep eaves right after leaving a house (night 15).
+local IN_UP, IN_SIDE, OUT_UP, OUT_SIDE, ROOF_NEED = 12, 11, 12, 10, 4
+
+local function count(from, rays, last)
+	local hits, n = g_HitTable or {}, 0
+	for i = 1, last or #rays do
+		local d = rays[i]
+		local ok, c = pcall(Physics.RayWorldIntersection, from, { x = d[1], y = d[2], z = d[3] }, 1, ent_static, player.id, nil, hits)
+		if ok and c and c > 0 then n = n + 1 end
+	end
+	return n
 end
 
--- Roof over the head: rays from 1.75 m above the feet, straight up and tilted ~20 deg to four sides, ROOF_LEN m long,
--- against static objects (walls, roofs, rocks; whether tree crowns count is to be seen). Returns hits, nearest hit
--- in m; nil = cannot be told.
-local ROOF_RAYS = { { 0, 0, 1 }, { 0.34, 0, 0.94 }, { -0.34, 0, 0.94 }, { 0, 0.34, 0.94 }, { 0, -0.34, 0.94 } }
-local ROOF_LEN, ROOF_NEED = 20, 4
-function M.Roof(p)
-	local P = Physics
-	if not P or type(P.RayWorldIntersection) ~= "function" or not ent_static or not player or not p then return nil end
-	local from = { x = p.x, y = p.y, z = p.z + 1.75 }
-	local hits = g_HitTable or {}
-	local n, near = 0, nil
-	for _, d in ipairs(ROOF_RAYS) do
-		local dir = { x = d[1] * ROOF_LEN, y = d[2] * ROOF_LEN, z = d[3] * ROOF_LEN }
-		local ok, c = pcall(P.RayWorldIntersection, from, dir, 1, ent_static, player.id, nil, hits)
-		if ok and c and c > 0 then
-			n = n + 1
-			local dist = hits[1] and hits[1].dist
-			if dist and (not near or dist < near) then near = dist end
-		end
-	end
-	return n, near
+-- where the picture is taken from: the camera, else the player's head
+function M.Eye()
+	local ok, c = pcall(System.GetViewCameraPos)
+	if ok and type(c) == "table" and (c.x ~= 0 or c.y ~= 0) then return c end
+	local okP, p = pcall(player.GetPos, player)
+	if okP and p then return { x = p.x, y = p.y, z = p.z + 1.65 } end
+end
+
+-- every signal at the eye; nil = cannot be told (no player, a call is missing): then nothing changes
+function M.Look()
+	if not player or not Physics or type(Physics.RayWorldIntersection) ~= "function" or not ent_static then return nil end
+	local e = M.Eye()
+	if not e then return nil end
+	local s = { eye = e, roof = count(e, UP, 5), up = count(e, UP), side = count({ x = e.x, y = e.y, z = e.z - 0.15 }, SIDE) }
+	local ok, r = pcall(function() return XGenAIModule.IsPointInAreaWithLabel({ x = e.x, y = e.y, z = e.z - 1.3 }, "interior") end)
+	s.label = ok and (r == true or r == 1)
+	return s
+end
+
+-- "inside" | "under" | "outside"; was = the state before (for the doorway)
+function M.Judge(s, was)
+	if s.label and s.roof >= ROOF_NEED then return "inside" end
+	if s.up >= IN_UP and s.side >= IN_SIDE then return "inside" end
+	if was == "inside" and s.up >= OUT_UP and s.side >= OUT_SIDE then return "inside" end
+	return s.roof >= ROOF_NEED and "under" or "outside"
+end
+
+local function say(s)
+	return string.format("up %d/%d walls %d/%d label %s", s.up, #UP, s.side, #SIDE, s.label and "yes" or "no")
 end
 
 -- The shader's dial: MODE 2001 = the game's shadow, 2005 = new shadow; PART 4001..4100 = strength. 4000 would read as
@@ -90,20 +107,13 @@ end
 
 function M.Check(now)
 	if not M.on or not M.ReadBase() then return end
-	local inside = M.Inside()
-	if inside == nil then return end
-	local p = player and player:GetPos() or { x = 0, y = 0, z = 0 }
-	local where, roof = inside and "inside" or "outside", ""
-	if M.force == "auto" then
-		local n, near = M.Roof(p)
-		if n then
-			roof = string.format(", roof %d/%d", n, #ROOF_RAYS) .. (near and string.format(" %.1f m", near) or "")
-			if not inside and n >= ROOF_NEED then where = "under" end
-		end
-	end
-	if where ~= M.where or now then log("%s at %.1f %.1f %.1f%s", where, p.x, p.y, p.z, roof) end
+	local s = M.Look()
+	if not s then return end
+	local where = M.Judge(s, M.where)
+	if M.force ~= "auto" then where = M.force == "in" and "inside" or "outside" end
+	if where ~= M.where or now then log("%s at %.1f %.1f %.1f, %s", where, s.eye.x, s.eye.y, s.eye.z, say(s)) end
 	M.where = where
-	local goal = inside and 1 or 0
+	local goal = where == "inside" and 1 or 0
 	if goal == M.goal and not now then return end
 	M.goal = goal
 	if now then return M.Write(goal) end
@@ -111,7 +121,7 @@ function M.Check(now)
 end
 
 function M.Poll()
-	M.timer = nil
+	M.timer, M.polledAt = nil, os.clock()
 	local ok, err = pcall(M.Check)
 	if not ok and err ~= M.lastErr then M.lastErr = err; log("error: %s", tostring(err)) end
 	M.Arm()
@@ -147,11 +157,18 @@ function M.Force(line)
 	M.Check()
 end
 
+function M.Why()
+	local s = M.Look()
+	if not s then return log("  cannot tell where the camera is") end
+	log("  %s: %s", M.Judge(s, M.where), say(s))
+	local p = player:GetPos()
+	log("  camera %.1f %.1f %.1f, player %.1f %.1f %.1f", s.eye.x, s.eye.y, s.eye.z, p.x, p.y, p.z)
+end
+
 function M.Status()
 	log("status: %s, force %s, weight %.2f", M.on and "on" or "off", M.force, M.w)
-	log("  bounce x %g, shadow %g %%, inside %s", M.bounce, M.shadow, tostring(M.Inside()))
-	local n, near = M.Roof(player and player:GetPos())
-	log("  roof %s/%d rays, nearest %s m", tostring(n), #ROOF_RAYS, near and string.format("%.1f", near) or "-")
+	log("  bounce x %g, shadow %g %%", M.bounce, M.shadow)
+	M.Why()
 	for _, n in ipairs(CVARS) do log("  %s = %s (start %s)", n, tostring(get(n)), tostring(M.base and M.base[n])) end
 end
 
@@ -171,16 +188,28 @@ end
 function M:OnGameplayStarted()
 	M.timer, M.fadeTimer = nil, nil
 	if M.on then M.Check(true); M.Arm() end
+	-- ids start again at 1 on a load: a mod that kills its old id then kills ours. Look a few times whether the poll still runs
+	M.polledAt = os.clock()
+	for _, ms in ipairs({ 6000, 10000, 16000, 35000 }) do
+		Script.SetTimer(ms, function()
+			if M.on and os.clock() - (M.polledAt or 0) > 2.5 * POLL_MS / 1000 then
+				log("timer lost, started again")
+				M.polledAt, M.timer = os.clock(), nil
+				M.Arm()
+			end
+		end)
+	end
 end
 
 if not M.registered then
 	M.registered = true
 	pcall(UIAction.RegisterEventSystemListener, M, "System", "OnGameplayStarted", "OnGameplayStarted")
 	System.AddCCommand("mi_status", "MoodyInside.Status()", "MoodyLight dev: state")
+	System.AddCCommand("mi_why", "MoodyInside.Why()", "MoodyLight dev: inside or not, and why")
 	System.AddCCommand("mi_on", "MoodyInside.On()", "MoodyLight dev: effect inside buildings")
 	System.AddCCommand("mi_off", "MoodyInside.Off()", "MoodyLight dev: values as the game had them")
 	System.AddCCommand("mi_set", "MoodyInside.Set('%line')", "MoodyLight dev: <bounce> <shadow %>")
 	System.AddCCommand("mi_force", "MoodyInside.Force('%line')", "MoodyLight dev: in | out | auto")
 end
-log("loaded: mi_status, mi_on, mi_off, mi_set, mi_force")
+log("loaded: mi_why, mi_status, mi_on, mi_off, mi_set, mi_force")
 if M.on then M.Stop(); M.Check(true); M.Arm() end
