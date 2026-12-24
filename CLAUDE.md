@@ -27,7 +27,8 @@ Suite rules: `..\CLAUDE.md` (copyright, design principles, conventions).
   with our result.
 - **Inside only**: outdoors the new shadow lifts the shade x2-3 (FINDINGS §6, §11), so it must run only in rooms. The
   switch is Lua: a closed room around the camera, found with 25 rays (13 up, 12 to the sides) or the area label `interior`
-  with a roof above (§24-25: 79 of 79 rooms, 0 of 100 open places; the label alone misses fortresses and the monastery). It
+  with a roof above (§24-25, §28-29: 79 of 79 rooms, 0 of 100 open places; the label alone misses fortresses and the monastery;
+  test `python tests/test_switch.py`). It
   fades the dial cvars `r_ssdoFadeoutBegin` (2001 + mode) / `r_ssdoFadeoutEnd` (4000 + strength) and
   `e_svoTI_DiffuseAmplifier` over ~3 s.
 - **Source**: `work/DeferredShading.cfx` (git-ignored) → `python -I tools/make_patch.py` → `src/shader/DeferredShading.patch.json`.

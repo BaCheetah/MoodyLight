@@ -350,3 +350,26 @@ out below 10 / 9, since corrected, see the last point), command `mi_why`.
   tent inside (as in §25).
 - Timer ids start again at 1 when a save is loaded (Indoor Rain Fix FINDINGS §16). The key timer of the play build killed its old id and with it another mod's new timer: now
   it only forgets it. The switch looks 6, 10, 16 and 35 s after a load whether its poll still runs.
+
+## 28. First play session with the ray switch (2026-12-23 21:11-00:08, 151 state lines in `kcd.log`, 7 F10 snaps)
+- One long quest night around the Ratajice fortress and in Kuttenberg (22:00 to 6:00, no rain). The fortress rooms without a label read inside.
+- **A room it misses: the bathhouse in the Jewish quarter of Kuttenberg.** Gallery and stairs (3235.8 866.5 56.3 and 3236.1 866.8 56.3, marked by the user with F10):
+  label yes, walls 12/12, but only 8 of 13 rays up hit (6-9 in other lines): the rays go through gaps in the open roof frame. Judged "outside", so the light faded
+  out and back on every walk through the house. The rooms next to it (13/13) are right.
+  - **Rule to add**: label, up >= 8 and walls >= 11 = inside. On the 217 judged places of §24 it adds no open place (from up >= 7 on; at 6 a ruin comes in, t004).
+- **Flicker in the fortress hall** (z 126.4): 13 times inside -> under with up 13/13 and walls 9/12, back within 2-8 s. The memory lets go below 10 walls.
+  - **Rule to add**: while inside, stay inside with up 13/13 and walls >= 9. On the 217 places that touches only places "under a roof" (k007, t030), no open air.
+- **False alarm of the timer check**: "timer lost, started again" at 21:14:26, the moment the pause menu closed. Script timers stand still while paused, `os.clock` does
+  not, so the poll only looked dead. The restart then forgets a live timer and two polls run until the next load (cost about 0.16 ms more per 2 s, no wrong state).
+  Fixed with the two rules in §29.
+- Cut scenes report "under" at -3909.4 -4001.7 51.3 (up 5/13, walls 0/12): the camera's parking place, the light stays off there.
+
+## 29. Two rules and the timer fix in the switch (2026-12-24 11:20, not seen in game yet)
+- **Label with a gappy roof**: label, up >= 8 (once inside >= 6) and walls >= 11 = inside. **Hall with one more open side**: once inside, up 13/13 and walls >= 9 stays inside.
+- On the 217 places: 79 of 79 rooms, 0 of 100 open places, as before. Stepping out of a room straight onto each place (memory "inside"): 1 of 100 open places holds on
+  (t004, a ruin with the label), before 0; places under a roof 15 of 29, before 13.
+- **Timers**: no `KillTimer` any more, a timer ends itself when its generation is over. A poll that looks dead after a load gets 3 s more before it is started again. A fade
+  whose timer is gone starts again at the next poll (before, it stayed half faded).
+- `tests/test_switch.py` (lupa): the 217 places as numbers (`tests/places.json`), the walks of §28, load, both kinds of pause, stolen timers. The code of §27 fails 8 of its
+  checks, the false alarm of §28 among them; the new code passes all.
+- Installed for the user: `moodylight.pak` `91df6bb7` (before `3a3e809f`).

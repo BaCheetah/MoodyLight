@@ -1,9 +1,9 @@
 -- MoodyLight dev prototype (night 14, block L2): new corner shadow and more bounce light only inside buildings.
 -- Needs the dev pak (ML_LIVE 1). Installed as a mod of its own by tools/play.py, not released yet, nothing is saved.
 -- Inside = a closed room around the CAMERA (quest scenes park the player elsewhere): 13 rays up and 12 to the sides
--- against static objects, or the area label "interior" with a roof above. Night 15: 72 of 72 rooms, 0 of 99 open places;
--- the label alone 38 of 72 (docs/FINDINGS.md section 24). The state is polled every POLL_MS; only while it changes a
--- short fade runs (FADE_MS in steps of STEP_MS).
+-- against static objects, or the area label "interior" with a roof above. Night 15: 79 of 79 rooms, 0 of 100 open places;
+-- the label alone 45 of 79 (docs/FINDINGS.md sections 24, 28, 29; tests/test_switch.py). The state is polled every POLL_MS; only
+-- while it changes a short fade runs (FADE_MS in steps of STEP_MS).
 -- A roof without walls = "under": logged for the marker in tools/light.ahk, the light treats it as outside.
 -- Console: mi_why, mi_status, mi_on, mi_off, mi_set <bounce> <shadow %>, mi_force in|out|auto. Log tag [MoodyLight].
 
@@ -36,6 +36,10 @@ for i = 0, 11 do local a = i * math.pi / 6 SIDE[#SIDE + 1] = { SIDE_LEN * math.c
 -- in: at least IN_UP and IN_SIDE rays hit; out again only below OUT_UP or OUT_SIDE, so a doorway does not flicker. A wider
 -- margin (10 / 9) kept "inside" under deep eaves right after leaving a house (night 15).
 local IN_UP, IN_SIDE, OUT_UP, OUT_SIDE, ROOF_NEED = 12, 11, 12, 10, 4
+-- With the label the roof may have gaps (open roof frames: the bathhouse in Kuttenberg, 6-9 of 13 up); a ruin has 6 of 13.
+local LABEL_UP, LABEL_OUT_UP = 8, 6
+-- Under a full roof one more open side is allowed before a room ends (hall of the Ratajice fortress: 9 of 12).
+local HOLD_SIDE = 9
 
 local function count(from, rays, last)
 	local hits, n = g_HitTable or {}, 0
@@ -70,7 +74,9 @@ end
 function M.Judge(s, was)
 	if s.label and s.roof >= ROOF_NEED then return "inside" end
 	if s.up >= IN_UP and s.side >= IN_SIDE then return "inside" end
+	if s.label and s.up >= (was == "inside" and LABEL_OUT_UP or LABEL_UP) and s.side >= IN_SIDE then return "inside" end
 	if was == "inside" and s.up >= OUT_UP and s.side >= OUT_SIDE then return "inside" end
+	if was == "inside" and s.up >= #UP and s.side >= HOLD_SIDE then return "inside" end
 	return s.roof >= ROOF_NEED and "under" or "outside"
 end
 
@@ -96,14 +102,20 @@ function M.Restore()
 	pcall(System.SetCVar, MODE, 2001)
 end
 
-function M.Fade()
-	M.fadeTimer = nil
+-- Timers are never killed: ids start again at 1 when a save is loaded, an old id may be another mod's new timer. A timer of
+-- ours that is no longer wanted finds a newer generation number and ends itself.
+function M.Fade(gen)
+	if gen ~= M.fadeGen then return end
 	local goal = M.goal or 0
 	local d = STEP_MS / FADE_MS
 	local w = M.w < goal and math.min(goal, M.w + d) or math.max(goal, M.w - d)
 	M.Write(w)
-	if math.abs(w - goal) > 1e-4 then M.fadeTimer = Script.SetTimer(STEP_MS, M.Fade) end
+	M.fadeAt = os.clock()
+	M.fading = math.abs(w - goal) > 1e-4
+	if M.fading then Script.SetTimer(STEP_MS, function() M.Fade(gen) end) end
 end
+
+function M.EndFade() M.fadeGen, M.fading = (M.fadeGen or 0) + 1, false end
 
 function M.Check(now)
 	if not M.on or not M.ReadBase() then return end
@@ -114,28 +126,45 @@ function M.Check(now)
 	if where ~= M.where or now then log("%s at %.1f %.1f %.1f, %s", where, s.eye.x, s.eye.y, s.eye.z, say(s)) end
 	M.where = where
 	local goal = where == "inside" and 1 or 0
-	if goal == M.goal and not now then return end
+	local stuck = M.fading and os.clock() - M.fadeAt > 2     -- its timer is gone (or the game was paused): start again
+	if goal == M.goal and not now and not stuck then return end
 	M.goal = goal
-	if now then return M.Write(goal) end
-	if not M.fadeTimer then M.Fade() end
+	if now then M.EndFade() return M.Write(goal) end
+	if stuck or not M.fading then M.EndFade() M.Fade(M.fadeGen) end
 end
 
-function M.Poll()
-	M.timer, M.polledAt = nil, os.clock()
+function M.Poll(gen)
+	if gen ~= M.gen then return end
+	M.polledAt = os.clock()
 	local ok, err = pcall(M.Check)
 	if not ok and err ~= M.lastErr then M.lastErr = err; log("error: %s", tostring(err)) end
-	M.Arm()
+	Script.SetTimer(POLL_MS, function() M.Poll(gen) end)
 end
 
 function M.Arm()
-	if M.timer then pcall(Script.KillTimer, M.timer) end
-	M.timer = Script.SetTimer(POLL_MS, M.Poll)
+	M.gen, M.polledAt = (M.gen or 0) + 1, os.clock()
+	local gen = M.gen
+	Script.SetTimer(POLL_MS, function() M.Poll(gen) end)
+end
+
+-- After a load: does the poll run? Timers stand still while the game is paused, os.clock does not, so a poll that looks dead
+-- gets one more round (seen 2026-12-23: false alarm when the pause menu closed).
+local function dead() return M.on and os.clock() - (M.polledAt or 0) > 2.5 * POLL_MS / 1000 end
+function M.Watch(ms)
+	Script.SetTimer(ms, function()
+		if not dead() then return end
+		local seen = M.polledAt
+		Script.SetTimer(1.5 * POLL_MS, function()
+			if not M.on or M.polledAt ~= seen then return end
+			log("timer lost, started again")
+			M.Arm()
+		end)
+	end)
 end
 
 function M.Stop()
-	if M.timer then pcall(Script.KillTimer, M.timer) end
-	if M.fadeTimer then pcall(Script.KillTimer, M.fadeTimer) end
-	M.timer, M.fadeTimer, M.goal, M.where = nil, nil, nil, nil
+	M.EndFade()
+	M.gen, M.goal, M.where = (M.gen or 0) + 1, nil, nil
 end
 
 function M.On() M.on = true; M.Check(true); M.Arm(); M.Status() end
@@ -186,19 +215,12 @@ end
 
 -- timers die when a save is loaded: arm again and jump to the right state
 function M:OnGameplayStarted()
-	M.timer, M.fadeTimer = nil, nil
-	if M.on then M.Check(true); M.Arm() end
-	-- ids start again at 1 on a load: a mod that kills its old id then kills ours. Look a few times whether the poll still runs
-	M.polledAt = os.clock()
-	for _, ms in ipairs({ 6000, 10000, 16000, 35000 }) do
-		Script.SetTimer(ms, function()
-			if M.on and os.clock() - (M.polledAt or 0) > 2.5 * POLL_MS / 1000 then
-				log("timer lost, started again")
-				M.polledAt, M.timer = os.clock(), nil
-				M.Arm()
-			end
-		end)
-	end
+	M.EndFade()
+	if not M.on then return end
+	M.Check(true)
+	M.Arm()
+	-- a mod that kills its own old id may hit our new timer
+	for _, ms in ipairs({ 6000, 10000, 16000, 35000 }) do M.Watch(ms) end
 end
 
 if not M.registered then
