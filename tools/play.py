@@ -1,6 +1,9 @@
-"""Play build of the spike for the user (dev, never released): the switch src/dev/moodylight_inside.lua as a mod of its own.
+"""Play build for the user (dev, never released): MoodyLight as a mod of its own.
 
-  python -I tools/play.py install | remove [--game <KCD2 folder>]     (game closed; the shader pak is installed separately)
+  python -I tools/play.py build | install | remove [--old] [--game <KCD2 folder>]     (install / remove: game closed)
+  0.2 (default): src/lua/moodylight.lua, engine dials only. The engine pak must be OUT of pak.cfg (moody pak disable light): without the
+      old switch its shader is on everywhere.
+  --old = 0.1: src/dev/moodylight_inside.lua, needs the engine pak (moody pak enable light).
 Key in game: tools/light.ahk, F7 = MoodyLight on / off (file moodylight_in.lua in the game folder).
 """
 import argparse
@@ -17,67 +20,67 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
   <info>
     <name>MoodyLight</name>
     <modid>moodylight</modid>
-    <description>Dev spike: softer corners and more bounce light inside buildings.</description>
+    <description>%s</description>
     <author>BaCheetah</author>
-    <version>0.1.0</version>
+    <version>%s</version>
   </info>
 </kcd_mod>
 """
-TOGGLE = """
-function MoodyInside.Toggle()
-	if MoodyInside.on then MoodyInside.Off() else MoodyInside.On() end
-	local text = MoodyInside.on and "MoodyLight on" or "MoodyLight off"
-	if MoodyLUT and MoodyLUT.say then pcall(MoodyLUT.say, text, 2) end
-end
-
--- "off" has to show the game's picture: with its start value 2000 the dev pak falls back to ML_MODE (new shadow on)
+# key from outside the game: tools/light.ahk writes <game>/moodylight_in.lua = return "<id>", read once a second (dev only)
+KEYS = """
 do
-	local restore = MoodyInside.Restore
-	function MoodyInside.Restore()
-		restore()
-		if MoodyInside.base then pcall(System.SetCVar, "r_ssdoFadeoutBegin", 2001) end
+	local M = %(table)s
+	function M.Toggle()
+		if M.on then M.Off() else M.On() end
+		if MoodyLUT and MoodyLUT.say then pcall(MoodyLUT.say, M.on and "MoodyLight on" or "MoodyLight off", 2) end
 	end
-end
-
--- key from outside the game: tools/light.ahk writes <game>/moodylight_in.lua = return "<id>", read once a second
-do
-	local M = MoodyInside
 	local function inbox() local ok, id = pcall(dofile, "moodylight_in.lua"); return ok and id or nil end
-	function M.Keys()
+	function M.Keys(gen)
+		if gen ~= M.keyGen then return end
 		local id = inbox()
 		if id and id ~= M.lastId then M.lastId = id; pcall(M.Toggle) end
-		M.keyTimer = Script.SetTimer(1000, M.Keys)
+		Script.SetTimer(1000, function() M.Keys(gen) end)
 	end
 	local started = M.OnGameplayStarted
 	function M:OnGameplayStarted()
 		-- never kill an id from before the load: ids start again at 1, it would hit another mod's new timer (FINDINGS 27)
-		M.keyTimer = Script.SetTimer(1000, M.Keys)
+		M.keyGen = (M.keyGen or 0) + 1
+		local gen = M.keyGen
+		Script.SetTimer(1000, function() M.Keys(gen) end)
 		started(M)
 	end
 	M.lastId = inbox()
 end
 """
+VERSIONS = {
+    False: dict(file=('src', 'lua', 'moodylight.lua'), table='MoodyLight', version='0.2.0', text='Dev build: more light in dark rooms, engine dials only.'),
+    True: dict(file=('src', 'dev', 'moodylight_inside.lua'), table='MoodyInside', version='0.1.0', text='Dev spike: softer corners and more bounce light inside buildings.'),
+}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('verb', choices=['install', 'remove'])
+    ap.add_argument('verb', choices=['build', 'install', 'remove'])
+    ap.add_argument('--old', action='store_true', help='version 0.1 with the engine pak')
     ap.add_argument('--game', default=os.environ.get('KCD2_GAME'))
     a = ap.parse_args()
-    if not a.game:
+    v = VERSIONS[a.old]
+    if not a.game and a.verb != 'build':
         sys.exit('--game or KCD2_GAME required')
     if a.verb == 'remove':
         return luamod.uninstall(MOD, a.game)
     src, dist = (os.path.join(ROOT, 'dist', d) for d in ('play_src', MOD))
     os.makedirs(src, exist_ok=True)
-    with open(os.path.join(ROOT, 'src', 'dev', 'moodylight_inside.lua'), encoding='utf-8') as f:
+    with open(os.path.join(ROOT, *v['file']), encoding='utf-8') as f:
         lua = f.read()
     with open(os.path.join(src, MOD + '.lua'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(lua + TOGGLE)
+        f.write(lua + KEYS % v)
     with open(os.path.join(src, 'mod.manifest'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(MANIFEST)
+        f.write(MANIFEST % (v['text'], v['version']))
     luamod.build(src, MOD, dist)
-    luamod.install(MOD, dist, a.game)
+    if a.verb == 'install':
+        luamod.install(MOD, dist, a.game)
+        print('engine pak: moody pak %s light' % ('enable' if a.old else 'disable'))
 
 
 if __name__ == '__main__':

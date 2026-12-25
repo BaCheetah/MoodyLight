@@ -373,3 +373,151 @@ out below 10 / 9, since corrected, see the last point), command `mi_why`.
 - `tests/test_switch.py` (lupa): the 217 places as numbers (`tests/places.json`), the walks of §28, load, both kinds of pause, stolen timers. The code of §27 fails 8 of its
   checks, the false alarm of §28 among them; the new code passes all.
 - Installed for the user: `moodylight.pak` `91df6bb7` (before `3a3e809f`).
+
+## 30. What "Enhanced Global Illumination" (Nexus 942, file 1.3.3) does, and ideas from it (2026-12-24, read only, nothing measured, nothing taken)
+- It is a plain cvar mod for the whole map. Default profile `balanced`: injection x3, propagation x1.5, indoor sun 0.45 (engine 0.3),
+  specular 0.5, diffuse cone 4 (engine 8 by its own table). At night (21:00-5:10) it goes back to the engine values. No inside
+  switch, no shader.
+- **Worth a spike: `e_svoTI_PropagationBooster` and `e_svoTI_InjectionMultiplier` inside only.** Section 4 measured the bounce light
+  through `e_svoTI_DiffuseAmplifier` alone, which lifts lit parts with the dark ones. Propagation should act on the light that has
+  already travelled, so it may reach corners with less effect on lit parts (expectation from the name, not measured). Both are
+  look cvars that survive menu changes (MoodyWeather FINDINGS section 13b). Test: propagation 1.25 / 1.5 against bounce x1.15, dark / lit
+  as in section 12, with an eye on light leaks through walls.
+- **The game has its own interior light type, `ReflexLight`** (entity script and the help texts in `WHGame.dll`, read offline): a rectangular
+  area light with window margins, a colour curve over the day, a share in the bounce light and "affects this area only".
+  `e_ViewDistRatioInteriorReflexLights` culls them by distance; `wh_e_ReflexLightDiffuseMultiplier` scales their colour when a level
+  loads ("should be 1, last resort"). Not known: which rooms have them, and whether our dark rooms are the ones without.
+- More dials nobody has tried here, by help text: `e_svoTI_MinReflectance` (light bounced off very dark surfaces, start 0.2),
+  `e_svoTI_PointLightsBias` (unshadowed lamp light in the bounce, start 0). Propagation above 1 "may bring more light leaking".
+- All of this is planned: MoodyBot `reports/night18/BRIEF_light_scouting.md` (cvar list: MoodyBot `tools/cvar_scan.py`).
+- Not for us (quality cvars, cost frame time): cone width, shadow resolution, light budget, screen space shadow length.
+  `r_ShadowsLocalLightsFaceCullingWH` 0 is meant against light leaks; the author calls it untested.
+- **Controls without AutoHotkey**: it binds keys from Lua with `System.ExecuteCommand("Bind f6 <command>")` and shows short texts with
+  `VisualConsole`; ERVWHDO ships a `Bind` line too. A way to give the release a toggle key; not tried by us yet. It also reads
+  its settings from a loose cfg in `Mods\enhancedgi\` with `exec`.
+- **Together with MoodyLight**: `e_svoTI_DiffuseAmplifier` and `r_ssdoFadeoutBegin` / `End` are in its reset table. Its reload
+  command (`GI_Reload`) and the profile registration at the first load put them back, so our dial could be lost until the next fade.
+  In normal play it writes only the cvars of its profiles. Both on = brighter rooms than either intends.
+
+## 31. The dial that makes the shader unnecessary: `e_svoTI_PropagationBooster` (2026-12-25 01:36-03:10, night 18 L1, MoodyBot `experiments/cvar_scout.py`)
+Tour per view as in §11-12 (OBS PQ, 6.5-8.5 s per step, start pictures between the steps, cloudless sun at 13 h, inside switch off, values set directly). dark / lit = median
+change of the pixels below 0.05 nits / of the brightest 2 % and above 1 nit, against the start pictures around the step.
+
+| step (13 indoor day views) | dark | lit |
+|---|---|---|
+| new shadow alone (pak `b50p10`) | 1.32 | 1.00 |
+| **play build: shadow + bounce x1.15** | **1.57** | **1.10** |
+| shadow + propagation 1.25 / 1.5 / 2 | 1.90 / 3.05 / 11.7 | 1.09 / 1.17 / 1.46 |
+| shadow + injection 1.5 / 2 / 3 | 1.73 / 1.82 / 2.45 | 1.05 / 1.18 / 1.26 |
+| shadow + min reflectance 0.3 / 0.4 | 1.38 / 1.42 | 1.06 / 1.03 |
+| shadow + point lights bias 0.1 / 0.25 / 0.5 | 1.37 / 1.36 / 1.46 | 1.03 / 1.03 / 1.04 |
+
+- **Without our shader, only the dial** (9 rooms, 8.5 s per step): 1.3 = 1.54 / 1.06 (the play build in the same run 1.54 / 1.08), **1.4 = 2.06 / 1.08**, 1.5 = 2.03 / 1.14,
+  1.6 = 3.27 / 1.23, 1.8 = 3.88 / 1.19. (One of the nine, the mill, is useless: the view turned.)
+- **The look is better than the shader's**: the pak draws a **bright line along room corners** (smithy Miskovice, farm Pritoky) and flattens cloth and contact shadows
+  (curtains in the tavern of Miskovice). With the dial alone corners, folds and the shade under a bench stay, and the dark side of the room can be read.
+- **Outdoors it needs no inside switch** (14 places: forest camp, coal camp, arcade, under roofs, streets, village, mines, vineyard at 13 h, two at dusk, one at night, one under
+  overcast): dial 1.4 changes the lit part by x1.04 (median; 0.98-1.27, the most in a narrow street at dusk, where the light comes from the walls), the picture stays the
+  game's. The play build's values in the same places: x1.15, up to x1.82 in the forest, visibly greyer. A roofed fencing yard gains like a room (3.08 / 1.19).
+- **At night** (21:45, 6 rooms, people walking through, so noisier): dial 1.4 = 1.29 / 1.06, 1.5 = 1.71 / 1.09, 1.6 = 2.10 / 1.29 (white walls turn grey from the
+  night sky: too much), play build 1.14 / 1.01. `e_svoTI_PointLightsBias` 0.5 alone 1.12 / 1.04, with the dial no gain; lamps in the bounce x2 no gain. So one dial, 1.4.
+- **24 more rooms on all three maps say 1.4 is too much** (07:28-08:13; 10 around Kutna Hora, 8 around Trosky, 6 in the monastery: churches, inns, courts, mines hut, fortresses, bathhouse, mill, scribe, attic,
+  refectories, infirmary, dormitory).
+  Darker half of the picture / brightest 2 %, median, against clean start pictures (highest lit in brackets): play build 1.73 / 1.10 (1.94), **1.3 = 1.91 / 1.14 (3.02)**, 1.4 = 3.13 / 1.13 (5.29),
+  1.5 = 4.09 / 1.30 (8.82). In closed rooms with pale walls the whole wall gets 5 times brighter at 1.4, twice at 1.3. The gain is steep, not even: the help text says the dial controls the
+  *fading* of the light on its way through the stored voxels, so above 1 every pass can add light.
+- **Measuring fault in these 24 rooms** (found 08:22, own script, not the game): from 04:20 on the pictures reached up to 1 s into the next step (MoodyBot FINDINGS 54). The dial builds up over
+  seconds and is hardly touched; the play build switches at once and reads too low here. The 13 / 9 rooms and the outdoor places above (before 04:20) are clean.
+- **Clean repeat, 10 rooms around Kutna Hora** (09:26-09:39, a start picture between all steps; darker half / brightest 2 %, median, highest lit in brackets): **play build 2.43 / 1.43 (1.84),
+  1.2 = 1.78 / 1.18 (2.39), 1.3 = 2.53 / 1.22 (3.34)**. So 1.3 is as bright as today's build in the dark and lifts the lit parts less in the middle; in small pale rooms (fortress, closed rooms) it
+  lifts everything about x3, today's build x1.6. In the church and the Italian Court today's build does more.
+- Picture: today's build flattens the wall boards, the hanging cloth and the niche at the door, and draws the bright line in the corner of the smithy; the dial keeps all contact shadows. Blind sheet for the user:
+  MoodyBot `reports/night18/blind_light.jpg` (game / today / 1.3, six rooms).
+- **It does not build up** (08:19-08:50, each value held for a minute, a picture every 15 s, 5 rooms by day): the light stands after 15 s at the latest and stays (k061 at 1.3: 2.07 / 2.07 / 2.07). In
+  closed rooms 1.2 = x1.4, 1.3 = x2.0, 1.4 = x3.0-3.5 over the darker part of the picture; the tavern of Miskovice 1.24 / 1.56 / 2.02. At night with people and torches the numbers jump, no trend.
+- **Value: 1.3** (was 1.4 after the first nine rooms). Prototype and compare tour changed; the tour shows 1.4 as "3 new, more".
+- Start value 1. The help text warns of light leaks above 1: none seen in the pictures so far.
+- **Mod without shader**: `src/lua/moodylight.lua` (§36). Compare tour for the user: MoodyBot `showcase/light_tour.toml` (F7 = today / new, F6 = also with faces and the game).
+- **User, blind sheet (2026-12-25 10:45)**: 1A 2A 3C 4C 5C 6A = the game four times, dial 1.3 twice (panelled room and pale fortress room, "very dark corners in the others"), **today's build never**.
+  The user doubts the sheet: the rooms look much brighter there than in play. Right: every row was lifted by its own exposure so that differences show, so it says nothing about brightness.
+  Brightness is judged in the game only (compare tour, started 10:49).
+- **User in the compare tour (2026-12-25 10:54), tavern of Miskovice: "new is darker?"** Two F10 shots from the same spot, look 1 (today) and look 2 (dial 1.3), nits: whole picture 0.031 -> 0.028, so level. But the
+  light sits elsewhere: curtain folds 0.015 -> 0.002 (x0.13), under the bench x0.57, shelf corner x0.39, wall at the back x0.78, ceiling x0.79; floor on the right x1.34, under the bed brighter. The
+  eye goes to the folds and corners and reads "darker". Picture: MoodyBot `reports/night18/user_tavern.jpg`.
+- Smithy: the user sees the white line in the corner of the wall with today's build himself.
+- **Contrast (user: "does today's build work against HDR?")**: yes. 10 rooms (`l1g_play`), median: darkest tenth of the game's picture 0.0030 nits, today 0.0144 (x4.8), dial 1.3 0.0053 (x1.8); range between the
+  5 % and the 99 % brightness 9.5 / 8.4 / 9.0 stops; picture median 0.064 / 0.130 / 0.153. The shader pays for its light with the blacks, the dial mostly not.
+- User, four more places (10:59-11:06, camera poses in MoodyLab `captures/snap/2026-12-25/`): panelled room x3 today better (window light reaches under the table and the chair, some of it lies on the
+  wood, the foot of the washstand keeps its edges, with the dial they drown), bakery in Pritoky the dial better in everything (today lights the corner in a broken way). Only the shots of today's build
+  were saved: `snap.ahk` drops a second F10 while the first shot still runs (about 6 s).
+- The dial needs up to 15 s to settle, today's shader is there at once: a quick F7 shows the dial too dark.
+- Idea, not tested together: dial 1.3 with `e_svoTI_SSAOAmount` below 1 (scales the game's contact shadow while GI is on; 0.3 alone gave 1.36 / 1.02 in one room) for softer folds without our
+  shader. It acts outdoors too, so that has to be looked at first.
+
+## 32. The game's own window lights, `ReflexLight` (2026-12-25 01:41 offline, 03:46-04:03 in game, night 18 L2)
+- **5010 of them** in the level files (3668 Kuttenberg map, 1077 Trosky, 265 monastery), at windows and doors, nearly all "affects this area only", diffuse and bounce factor 2,
+  radius about 6 m. 68 of the 79 judged rooms have one within 7 m, all 13 indoor day views of §11 too: **the rooms the user calls too dark are not the ones without**.
+- **The game turns them all down**: `wh_e_ReflexLightDiffuseMultiplier` reads 0.56 (help text: "should be 1, last resort"). The entity's own script multiplies it in when the
+  light is loaded into its slot, so `OnPropertyChange()` on the lights around the player applies a new value live (40 lights within 30 m, no error, no hitch looked for).
+- Day, 8 rooms, dark / lit against the game: off 0.81 / 0.87, reloaded with the same value 1.03 / 1.00, x1.5 1.17 / 1.04, **x2 1.26 / 1.04**, x3 1.37 / 1.00 (blue daylight
+  on the floor, too much), their bounce share x3 1.24 / 1.00. At night and outdoors nothing (tavern 21:45: 0.97-1.03).
+- Look: directed light from the windows over floor and furniture, contact shadows stay. It reaches less far than the propagation dial (§31).
+- **Set once before the level loads it works by itself** (07:44-07:50, boot command `wh_e_ReflexLightDiffuseMultiplier 1.12` = x2, 5 rooms and a lane at 13 h): reloading the lights around the
+  player with the same value changes nothing (dark 1.00 / lit 1.01), so every light was loaded with it; against the lights put back to 0.56 the rooms are 1.26 / 1.29 brighter, the
+  lane outside is the same picture. No light has to be touched, no timer, no inside switch: one value at game start.
+- **Together with the room dial** (10:05-10:26, 10 rooms at 13 h, lights loaded at x2; darker half / brightest 2 % against the game, median, highest lit in brackets): dial 1.3 alone 1.97 / 1.09 (3.71),
+  today's build 2.02 / 1.12 (1.71), windows x2 alone 1.26 / 0.94 (1.23), + 1.1 1.51 / 1.11 (1.57), **+ 1.2 1.67 / 1.25 (2.42)**, + 1.3 2.33 / 1.20 (3.50). Windows x2 with 1.2 is the milder mix: directed
+  daylight in rooms with windows (tavern 2.42, hall 1.60) and no x3-4 in small pale rooms. Rooms without a window light near by (fortress, inn at k013) get only what the dial gives.
+
+## 33. A key from Lua, without AutoHotkey and without -devmode (2026-12-25 04:42, night 18 L3, real key presses)
+- `System.ExecuteCommand("Bind f11 <command>")` works in the release build: before it the key did nothing, after it every press ran the mod's console command once
+  (3 of 3). Lower case `bind` and the numpad (`np_5`) work too, also a letter the game may use (`k`); what the game's own action on such a key does was not looked at.
+- The profile files (`attributes.xml`, `settings.xml`, `profile.xml`) are the same before and after: nothing is written there.
+- Text on the screen needs nothing new: `Game.SendInfoText` as in MoodyLUT (no-break spaces, a digit in front). `VisualConsole` was not tried.
+- **After a restart the binding is gone** (0 presses): a mod binds its key at every start and leaves nothing behind when it is removed.
+
+## 34. Faces in dark rooms: the game's three-point light, `r_3PLAverageIlluminanceAttenuationMin` (2026-12-25 06:41-07:04 and 09:39-10:03, night 18, MoodyBot)
+- The game lights people with a key, fill and rim light of their own (`r_DeferredShading3PL` 3, "for selected materials"). It is turned down with the average brightness of the last frame; the floor of
+  that is `r_3PLAverageIlluminanceAttenuationMin`, start value 0.0015, so **in a dark room this light is practically off**. The other dials of the group (multiplier, gradient, ratio, key direction, mode) then do nothing.
+- Smith of Miskovice, 13 h, standing still, camera 1 m in front of him (median of the cheek in nits; the wall behind stays at 0.03): start 0.03-0.05, 0.01 0.05, **0.03 = 0.085**, 0.06 0.105, 0.12 0.46, 0.25 0.71,
+  1 = he glows like a ghost. **0.03 makes face, eyes and folds of the coat readable and still looks like the room; 0.06 begins to look lit; from 0.12 on it is wrong.** With the room dial at 1.3 (§31) 0.03 gives 0.114.
+- Only people change, never the room. Judged on one face only that stood still in every step (two more, farm Pritoky and tavern Miskovice, moved; nothing speaks against it there). It cannot make the light stronger
+  than the game's own full value (help text), so bright scenes stay as they are.
+- Picture: MoodyBot `reports/night18/faces.jpg`. In the compare tour it is look 3 ("new + faces").
+- **User (2026-12-25 10:45)**: everything above 0.03 is too much, 0.03 is already strong. Test in the game first, finer steps between 0.01 and 0.03 after that.
+- Finer steps (11:27-11:34, same man): 0.015 hardly shows, **0.02 is a soft middle**, 0.025, 0.03 clear. Tour look uses 0.02. **Outside at night still open**: of five places three had nobody standing still, in the
+  other two nobody was properly in view.
+
+## 35. The middle way: softer contact shadows in rooms, window lights (2026-12-25 11:09-11:43, at the user's own camera places; plans MoodyBot `notes/night18/m1-m4`)
+- Why: with the dial alone (§31) the user missed what today's shader does under furniture (light below the table and the chair, edges of the washstand's foot), today's build costs the blacks and draws lines.
+- **`e_svoTI_SSAOAmount`** (start 1, "scale down SSAO amount and radius when GI is active") with the dial at 1.3, darkest tenth of the game's picture in nits, washstand / tavern / bakery: game 0.0004 / 0.0011 / 0.0011,
+  **today 0.0020 / 0.0036 / 0.0020**, dial 0.0007 / 0.0019 / 0.0018, + shadow 0.7 0.0013 / 0.0033 / 0.0027, 0.5 0.0020 / 0.0044 / 0.0032, 0.3 0.0032 / 0.0065 / 0.0042.
+- **The bright line in the smithy's corner is in the game**: light leaks through the wall joint, the game's contact shadow hides it. Line against the wall beside it: today x4.4, shadow 0.3 x5.4, 0.5 x3.3, 0.7 x1.75,
+  1.0 x1.4 (dark corner). So nothing below about 0.8.
+- **Outside softer shadows only cost black**: 0.7 darkest tenth x1.2-1.6, 0.5 x1.4-2.2, range -0.0 to -0.6 stops, nothing gained. So it needs the inside switch (which exists and needs no engine pak).
+- **Window lights x2** (§32) do what the user missed, with the right angles: daylight on the wood beside the window, on the floor and under the table, real shadows. Blacks stay (washstand 0.0009, range 10.3 stops
+  against 8.8 today).
+- **Mix chosen for the second tour** (11:34-11:39, smithy and tavern; picture median / darkest tenth in nits / range): today 0.039 / 0.0048 / 11.3 and 0.045 / 0.0051 / 9.6; dial 1.3 + shadow 0.8 0.030 / 0.0049 / 12.3 and
+  0.047 / 0.0041 / 9.1; dial 1.2 + windows x2 + shadow 0.8 0.039 / 0.0043 / 11.2 and 0.055 / 0.0048 / 8.7. **Corner line at 0.8: x1.25, as with the full contact shadow (today x4.5).** Panelled room and bakery not measured with 0.8.
+- Tour looks (MoodyBot `showcase/light_tour.toml`): 1 today, 2 dial 1.3, 3 + shadow 0.8 in rooms, 4 dial 1.2 + shadow 0.8 + windows x2, 5 as 4 + faces 0.02, 6 plain game. Next night: the leak itself (MoodyBot `reports/night19/`).
+- **Patches of light in corners** (user, tavern of Miskovice, 11:46): white glow on both walls of the far corner, no window, nearest lamp 4.9 m. Nits: game 1.3, dial 1.3 2.1, windows x2 2.0, today 3.4 (wall beside it about a tenth).
+  It follows the room dial and the contact shadow, not the window lights: bounced light leaking through the corner of the house. In the game itself; night 19 looks for the source and a cure.
+- **User after the second tour (2026-12-25): look 5 wins ("ich glaube"), faces to be halved again**: dial 1.2, contact shadow 0.8 in rooms, windows x2, faces **0.01** (was 0.02). At the smith 0.01 was hardly
+  measurable (cheek 0.046 -> 0.048 nits, dial off); whether it still shows with look 4's light is for the eye. Not built into the mod yet.
+- **User (2026-12-25 11:58, look 5 with faces 0.01): "that is it, looks very good everywhere."** His pair at the reeve in the smithy, look 5 against today, nits: picture 0.030 / 0.024, face 0.26 / 0.09, wall 0.057 / 0.044.
+
+## 36. MoodyLight 0.2: engine dials instead of the shader (2026-12-25, `src/lua/moodylight.lua`, installed for play 12:02)
+- room 1.2, window x2 (written at the game start), face 0.01, contact shadow 0.8 only inside (the detector of 0.1, faded over 3 s). No engine pak. `mi_off` gives every value back, a dial another mod has set stays alone.
+- Tests without the game: `tests/test_dial.py` (24), `tests/test_switch.py` (79 of 79 rooms, 0 of 100 open places; `old` runs 0.1). `python -I tools/play.py build | install [--old]`; 0.1 stays in `src/dev/`.
+- **The engine pak must go out of `pak.cfg` with 0.2**: without the old switch its shader is on everywhere (start value 2000 = new shadow on, §14).
+- Not looked at in play: a hitch when `mi_on` / `mi_off` loads the window lights within 60 m again (about 40; none reported in the tour), patches of light in corners (night 19), faces outside at night.
+- **In the game** (12:03-12:04): window x2 before the level loads, outside shadow 1.00, tavern 0.80, F7 off gives all four values back, F7 on sets them again, no error in the log.
+
+## 37. Where the light in the corners comes from (2026-12-25 12:05-12:12, look 5 as base, 10 s per step, plans MoodyBot `notes/night18/c1_corner`, `c2_hours`)
+Patch / wall beside it in nits (ratio), far corner of the tavern of Miskovice at 13 h: start 0.87 / 0.17 (5.1).
+- **Mostly bounced sun**: `e_svoTI_IndoorSunMultiplier` 0 (start 0.3, "injection multiplier for sun when camera is indoors") 0.25 / 0.11 (2.3); the sky (`e_svoTI_IndoorSkyMultiplier` 0, start 0.2) 0.62 / 0.16 (4.0).
+  By hour: 9 h 0.85 / 0.23 (3.7), 17 h 0.35 / 0.17 (2.1).
+- **`e_svoTI_VoxelOpacityMultiplier` is no cure**, against its help text: 2 / 4 / 8 leave the patch (0.54 / 0.61 / 0.69) and darken the room (wall 0.09 / 0.06 / 0.03; ratio 6 / 10 / 20).
+- `e_svoTI_InjectionMultiplier` 0.5 halves both (4.7). Room dial 1: 4.6, so our dial does not make the ratio worse. `e_svoTI_Active` 0 changed nothing within 10 s: says nothing.
+- Bakery of Pritoky: with look 5 the corner is level with the wall (1.3).
+- Candidate for night 19: indoor sun 0.1-0.15 with the room dial higher. Risk: rooms with real sun on the floor lose their bounce too.

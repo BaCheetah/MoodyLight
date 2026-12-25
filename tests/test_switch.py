@@ -1,15 +1,19 @@
-"""The inside switch without the game:  python tests/test_switch.py      (needs lupa)
+"""The inside switch without the game:  python tests/test_switch.py [old]     (needs lupa; old = src/dev/moodylight_inside.lua, 0.1)
 
 1. the rule on tests/places.json: 217 places on three maps, each [id, truth, roof rays of 5, up rays of 13, side rays of 12, label], truth
    judged on pictures only (docs/FINDINGS.md section 24);  2. walks seen in play (section 28);  3. timers: a load, a pause, a stolen timer."""
 import json
 import os
+import sys
 
 import lupa.luajit21 as lupa
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OLD = 'old' in sys.argv[1:]
+FILE = ('dev', 'moodylight_inside.lua') if OLD else ('lua', 'moodylight.lua')
 STUB = r'''
-LOG, TIMERS, CV, NOW, ID, LISTENER = {}, {}, { r_ssdoFadeoutBegin = 2000, r_ssdoFadeoutEnd = 4000, e_svoTI_DiffuseAmplifier = 1 }, 0, 0, nil
+LOG, TIMERS, CV, NOW, ID, LISTENER = {}, {}, { r_ssdoFadeoutBegin = 2000, r_ssdoFadeoutEnd = 4000, e_svoTI_DiffuseAmplifier = 1,
+  e_svoTI_PropagationBooster = 1, wh_e_ReflexLightDiffuseMultiplier = 0.56, r_3PLAverageIlluminanceAttenuationMin = 0.0015, e_svoTI_SSAOAmount = 1 }, 0, 0, nil
 KILLS = 0
 System = { LogAlways = function(s) LOG[#LOG + 1] = s end, AddCCommand = function() end, GetCVar = function(n) return CV[n] end,
   SetCVar = function(n, v) CV[n] = v end, GetViewCameraPos = function() N = 0 return { x = 1, y = 2, z = 3 } end }
@@ -47,9 +51,19 @@ def check(name, ok, more=''):
 def new():
     L = lupa.LuaRuntime(unpack_returned_tuples=True)
     L.execute(STUB)
-    with open(os.path.join(ROOT, 'src', 'dev', 'moodylight_inside.lua'), encoding='utf-8') as f:
+    with open(os.path.join(ROOT, 'src', *FILE), encoding='utf-8') as f:
         L.execute(f.read())
+    L.execute('MoodyInside = MoodyInside or MoodyLight')
     return L, L.globals()
+
+
+def full():
+    """the effect that only rooms get is fully on"""
+    return G.CV.r_ssdoFadeoutBegin == 2005 if OLD else abs(G.CV.e_svoTI_SSAOAmount - 0.8) < 1e-6
+
+
+def game():
+    return G.CV.r_ssdoFadeoutBegin == 2001 and G.CV.e_svoTI_DiffuseAmplifier == 1 if OLD else G.CV.e_svoTI_SSAOAmount == 1
 
 
 L, G = new()
@@ -93,13 +107,13 @@ check('street in front of the bathhouse', walk([(5, 13, 12, True), (2, 6, 12, Fa
 G.UPS, G.SIDES = 13, 12
 G.load()
 M = G.MoodyInside
-check('load inside: at full effect at once', M.w == 1 and G.CV.r_ssdoFadeoutBegin == 2005)
+check('load inside: at full effect at once', M.w == 1 and full())
 check('one poll every 2 s after a load', G.polls() == 10)
 G.UPS, G.SIDES = 0, 0
 G.run(1000 + 2000)
 check('fade runs', 0 < M.w < 1, 'w %.2f' % M.w)
 G.run(4000)
-check('fade ends outside', M.w == 0 and G.CV.r_ssdoFadeoutBegin == 2001 and G.CV.e_svoTI_DiffuseAmplifier == 1)
+check('fade ends outside', M.w == 0 and game())
 lost = lambda: sum('timer lost' in s for s in G.LOG.values())
 G.load()
 G.run(3000)
@@ -129,7 +143,7 @@ G.run(9000)
 check('a fade without its timer ends anyway', M.w == 1, 'w %.2f' % M.w)
 M.Off()
 n = G.polls()
-check('off: no polls, values of the game', n == 0 and G.CV.r_ssdoFadeoutBegin == 2001 and G.CV.e_svoTI_DiffuseAmplifier == 1)
+check('off: no polls, values of the game', n == 0 and game())
 M.On()
 M.On()
 check('on twice: one poll', G.polls() == 10)
