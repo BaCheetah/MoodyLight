@@ -573,3 +573,10 @@ Patched copy of `Total_Illumination.cfx` with `CommonSVO.cfi` written into it, s
   0.96 / 0.76 / 0.69 / 0.70 (prototype 0.97 / 0.76 / 0.70 / 0.70, without 0.98 / 0.77 / 0.60 / 0.52). A plain start switches all five dials on by itself.
 - A trap for tests: MoodyBot's `cvar_scout` sends `mi_off` before it measures, so `mi_status` says "off" there.
 - Before a release: cost of both shaders, one zip for pak and mod, player pages.
+
+## 41. The game's own "indoors" is wrong in the open: a yard gets four times darker (2026-12-26 12:25-12:33, user's shots, then measured)
+- Church lane in Kuttenberg in the rain, camera at 3070.7 695.0 54.7 and 1.8 m further at 3072.2 696.1 54.8, both under the open sky: ground 7.4 against 1.9 nits, walls 1.6 against 0.5, the sky the same.
+- Cause: the engine takes the second place for indoors and applies `e_svoTI_IndoorSkyMultiplier` 0.2 / `e_svoTI_IndoorSunMultiplier` 0.3. **With both at 1 the two places are level** (5.5 and 6.1 nits). The leak limit (`leak` 0 or 1) changes nothing
+  there. MoodyLight's dials were off (`mi_off`), so it is the game.
+- MoodyLight's own test (25 rays) said "outside" at both places all the time. Built the same day as the dials `sky` and `sun`, **not seen in the game yet, held back for 1.1** (night 20): outside by our test = both multipliers 1, inside = the game's. To look at: arcades, gateways, doorways, the change itself.
+

@@ -1,7 +1,7 @@
-"""Play build for the user (dev, never released): the Lua mod and the engine pak.
+"""Play build (dev, never released): the release plus a key, F7 = MoodyLight on / off.
 
   python -I tools/play.py build | install | remove [--game <KCD2 folder>]     (install / remove: game closed)
-  build    the Lua mod only (dist/moodylight); the pak: tools/build.py
+  build    the Lua mod with the F7 key only (dist/play_mod); the pak: tools/build.py
   install  the Lua mod, dist/package/Engine/MoodyLight.pak and its line in pak.cfg
   remove   both out: the mod goes, the line in pak.cfg is switched off (the pak file stays)
 Way back to 0.2 (dials only): mi_set leak 0 for the corners, moody pak disable light for both shaders. 0.1: git, cb3c39e.
@@ -9,28 +9,15 @@ Key in game: tools/light.ahk, F7 = MoodyLight on / off (file moodylight_in.lua i
 """
 import argparse
 import os
+import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(ROOT), 'moodykit'))
-import luamod  # noqa: E402
-import pakcfg  # noqa: E402
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _moodykit import luamod, pakcfg  # noqa: E402
 import build as pak  # noqa: E402
 
-MOD, TABLE, TEXT = 'moodylight', 'MoodyLight', 'Dev build: more light in dark rooms, no daylight through walls, a calmer eye under the sky.'
-MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
-<kcd_mod>
-  <info>
-    <name>MoodyLight</name>
-    <modid>moodylight</modid>
-    <description>%s</description>
-    <author>BaCheetah</author>
-    <version>%s</version>
-  </info>
-</kcd_mod>
-"""
+MOD, TABLE = 'moodylight', 'MoodyLight'
 # key from outside the game: tools/light.ahk writes <game>/moodylight_in.lua = return "<id>", read once a second (dev only)
 KEYS = """
 do
@@ -67,14 +54,13 @@ def main():
     if a.verb == 'remove':
         luamod.uninstall(MOD, a.game)
         return print(pakcfg.select(a.game, [pak.GRID.pak_name], None))
-    src, dist = (os.path.join(ROOT, 'dist', d) for d in ('play_src', MOD))
+    src, dist = (os.path.join(ROOT, 'dist', d) for d in ('play_src', 'play_mod'))      # dist/moodylight is the release
     os.makedirs(src, exist_ok=True)
     with open(os.path.join(ROOT, 'src', 'lua', MOD + '.lua'), encoding='utf-8') as f:
         lua = f.read()
     with open(os.path.join(src, MOD + '.lua'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(lua + KEYS % dict(table=TABLE))
-    with open(os.path.join(src, 'mod.manifest'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(MANIFEST % (TEXT, pak.GRID.version))
+    shutil.copyfile(os.path.join(ROOT, 'src', 'lua', 'mod.manifest'), os.path.join(src, 'mod.manifest'))
     luamod.build(src, MOD, dist)
     if a.verb == 'install':
         built = os.path.join(pak.GRID.pkg, 'Engine', pak.GRID.pak_name)

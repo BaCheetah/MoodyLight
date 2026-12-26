@@ -13,11 +13,14 @@ Suite rules: `..\CLAUDE.md` (copyright, design principles, conventions).
   Part of the Moody suite.
 - **0.3 (2026-12-26, the user after the compare tour: "10/10")**: 0.2's engine dials plus an engine pak with two shaders (FINDINGS 38-40). The old
   contact shadow shader of 0.1 (`DeferredShading.cfx`) is gone: git `cb3c39e`, paks in `notes/shader_0.1/`.
-- **Status**: not released, the user's play build. Open before a release: one zip with pak and Lua mod, the player pages, a cost run
-  (only before a release, by the user), an answer for players who want the corners without the sky part (it has no switch).
-- **Remotes**: `origin` = private Gitea repo, push here; the GitHub push mirror comes with the release (made by
-  the user, then a fetch-only `github` remote). Meant to be public: nothing here may need the private repos (MoodyBot,
-  MoodyCloudRes); citing a MoodyBot run as the source of a finding is fine.
+- **1.0.0 (2026-12-26, prepared, not released; still missing: a run of the zip in the game, pictures and frame time, MoodyBot night 20 block R)**: exactly the tested 0.3 (same pak, same script) as one zip with both halves. The cure for yards the game
+  takes for rooms (FINDINGS 41) is held back for 1.1: `notes/yard_light/yard_light.patch`, apply with `git apply`, test plan MoodyBot night 20.
+- **Release steps, first release**: the GitHub repo and its mirror stand; the user creates the Nexus page; page number into `..\suite.toml` (`[mods.light.nexus]`)
+  and `..\pages\content.py` (`URL`), `AGENT_INSTALL.md` copied into MoodyRain, MoodyClouds and MoodyWeather, `python -I pages/gen.py` (now every page names MoodyLight), `python -I tools/build.py --zip-only`;
+  then commit, push, tag, Nexus.
+- **Pages**: `README.md`, `nexus/description.bbcode`, `release/README.txt` and `docs/img/` come from `..\pages\` (`content.py`, `dev_MoodyLight.md`), never edited here.
+- **Remotes**: `origin` = private Gitea repo, push here; it push-mirrors to the public GitHub repo `BaCheetah/MoodyLight` (since 2026-12-26), the remote `github` is
+  fetch-only. **Every push is public at once.** Nothing here may need the private repos (MoodyBot, MoodyCloudRes); citing a MoodyBot run as the source of a finding is fine.
 - Plan: `..\docs\LIGHT_PLAN.md` (suite), facts: [docs/FINDINGS.md](docs/FINDINGS.md), test tour:
   [docs/SPIKE_TOUR.md](docs/SPIKE_TOUR.md), ray tracing: [docs/RT_FEASIBILITY.md](docs/RT_FEASIBILITY.md).
 
@@ -34,7 +37,8 @@ Suite rules: `..\CLAUDE.md` (copyright, design principles, conventions).
   Values: `ML_LEAK_*`, `ML_SKY_*` in the tuning blocks.
 
 ## 3. Build and test (game closed)
-- Pak: `python -I tools/build.py [--from-work] [--set ML_X=v ...] [--install]` (~25 s). Play build: `python -I tools/play.py install` (Lua mod, pak and its line
+- Release: `python -I tools/build.py` (~25 s; pak, Lua mod, `dist/MoodyLight-<version>.zip`), `--zip-only` after a change of texts or Lua, `--from-work` / `--set ML_X=v` for tests (no zip), `--install` the pak. `VERSION` =
+  `src/lua/mod.manifest`, `## <VERSION>` in `CHANGELOG.md`. Play build (adds the F7 key): `python -I tools/play.py install` (Lua mod, pak and its line
   in `pak.cfg`) or `remove`. `moody pak enable|disable light` switches the pak alone.
 - `tools/light.ahk`: F7 on / off, a click-through marker top right for 4 s after every change (inside / under a roof / outside / off / forced, read
   from `kcd.log`), Shift+F7 shows it again. "under" = a roof without walls, the light treats it as outside. `mi_why` says what the switch sees.

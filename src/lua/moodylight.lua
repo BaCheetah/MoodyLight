@@ -1,4 +1,4 @@
--- MoodyLight 0.3: light for dark rooms by engine dials (docs/FINDINGS.md sections 31-37), and a switch for the shaders in
+-- MoodyLight: light for dark rooms by engine dials (docs/FINDINGS.md sections 31-37), and a switch for the shaders in
 -- Engine/MoodyLight.pak (sections 38-40). Without the pak the dial "leak" does nothing.
 --   room    e_svoTI_PropagationBooster: how far bounced light travels; light for dark corners, the open air stays as it is
 --   window  wh_e_ReflexLightDiffuseMultiplier: the game's own daylight at windows and doors, x the game's value; read when a

@@ -1,6 +1,11 @@
-"""Build MoodyLight's engine pak from your own KCD2 installation (patches -> ShaderCacheGen -> dist/package/Engine/MoodyLight.pak).
+"""Build MoodyLight from your own KCD2 installation: the engine pak (patches -> ShaderCacheGen), the Lua mod and the release zip.
 
   python -I tools/build.py --game "<KCD2 folder>" --modtools "<KCD2 Mod Tools folder>" [--from-work] [--set ML_X=v ...] [--install]
+  python -I tools/build.py --zip-only      the zip again from the pak that is there (changed texts or Lua, no compile)
+
+Output: dist/package/Engine/MoodyLight.pak, dist/moodylight/ (the Lua mod) and dist/MoodyLight-<version>.zip with both, extracted into the game
+folder: Engine/MoodyLight.pak and Mods/moodylight/ (manifest, pak, README.txt, CHANGELOG.md). '-unreleased' while CHANGELOG.md starts with
+"## Unreleased"; a build with --set or --from-work writes no zip.
 
 Two shaders in one pak:
   Total_Illumination.cfx  light that leaks through thin walls into rooms. The change is in its include CommonSVO.cfi, which is written into the
@@ -17,7 +22,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _moodykit import shader  # noqa: E402
+from _moodykit import luamod, shader  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FX, BIN = 'Shaders/HWScripts/CryFX/', 'Shaders/Cache/D3D12/'
@@ -69,6 +74,19 @@ def build(game, modtools, from_work=False, sets=()):
     return pak
 
 
+def release_zip():
+    """Both halves in one zip. The docs go into the mod folder, so nothing lands in the game root."""
+    src, dist, pak = (os.path.join(ROOT, *p) for p in (('src', 'lua'), ('dist', 'moodylight'), ('dist', 'package', 'Engine', GRID.pak_name)))
+    version = luamod.read_version(ROOT)
+    luamod.check_release(ROOT, src, version)
+    luamod.build(src, 'moodylight', dist)
+    path = luamod.release_zip(ROOT, 'MoodyLight', 'moodylight', dist, version)
+    with zipfile.ZipFile(path, 'a', zipfile.ZIP_DEFLATED) as z:
+        z.write(pak, 'Engine/' + GRID.pak_name)
+    print('- wrote %s' % path)
+    return path
+
+
 def install(pak, game):
     if shader.game_running():
         sys.exit('close the game first')
@@ -82,8 +100,13 @@ def main():
     ap.add_argument('--from-work', action='store_true', help='build work/CommonSVO.cfi and work/HDRPostProcess.cfx instead of the patches')
     ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
     ap.add_argument('--install', action='store_true')
+    ap.add_argument('--zip-only', action='store_true')
     a = ap.parse_args()
+    if a.zip_only:
+        return release_zip()
     pak = build(*GRID.paths(a), a.from_work, a.set)
+    if not a.from_work and not a.set:
+        release_zip()
     if a.install:
         install(pak, a.game)
 
