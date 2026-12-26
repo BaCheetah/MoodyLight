@@ -1,0 +1,4 @@
+<12>hdrpostprocess@hdrcalculateadaptedlumps()()(0)(0)(e8ce1f8fd42a83ca)(0)(PS)
+<12>hdrpostprocess@hdrsampleluminitialps()(%_RT_SAMPLE1)(0)(0)(dd828ae9133108d7)(0)(PS)
+<12>hdrpostprocess@hdrsamplelumiterativeps()(%_RT_SAMPLE0)(0)(0)(ea89966e6f26842c)(0)(PS)
+<12>hdrpostprocess@hdrsamplelumiterativeps()()(0)(0)(ea89966e6f26842c)(0)(PS)

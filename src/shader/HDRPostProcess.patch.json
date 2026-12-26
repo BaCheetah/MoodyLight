@@ -1,0 +1,62 @@
+{
+ "target": "Shaders/HWScripts/CryFX/HDRPostProcess.cfx",
+ "vanilla_sha256": "bd673999af4602885fcfe325bba6f89db65bbb3f99f066e449bb0f8ba7ee83d0",
+ "vanilla_lines": 1187,
+ "ops": [
+  {
+   "at": 155,
+   "remove": 0,
+   "ctx": "5f93dfbd219adfc6",
+   "insert": [
+    "// MoodyLight: tuning begin",
+    "#define ML_SKY_UP 0.4",
+    "#define ML_SKY_SHARE0 0.5",
+    "#define ML_SKY_SHARE1 1.0",
+    "// MoodyLight: tuning end",
+    "// The meter takes the sky for a surface of albedo 0.2, so a picture full of bright sky is turned down. The more of the picture is sky, the",
+    "// brighter the surface it now counts as: 0.2 up to a share of ML_SKY_SHARE0, ML_SKY_UP at ML_SKY_SHARE1. This pass gets no camera values:",
+    "// the share is counted on a grid in the GBuffer (the sky has no albedo there). One definition only: two under #if / #else and the game",
+    "// drops the pass.",
+    "float MlSkyAlbedo()",
+    "{",
+    "\tfloat fAlbedo = 0.2;",
+    "#if %_RT_SAMPLE1 && !%_RT_SAMPLE0",
+    "\tfloat fSky = 0;",
+    "\tfor (int y = 0; y < 6; ++y)",
+    "\t\tfor (int x = 0; x < 10; ++x)",
+    "\t\t{",
+    "\t\t\tfloat2 tc = (float2(x, y) + 0.5) / float2(10, 6);",
+    "\t\t\tMaterialAttribsCommon a = DecodeGBuffer(",
+    "\t\t\t\tHDRLum_Norm.SampleLevel(HDRLum_LClampSampler, tc, 0),",
+    "\t\t\t\tHDRLum_Diff.SampleLevel(HDRLum_LClampSampler, tc, 0),",
+    "\t\t\t\tHDRLum_Spec.SampleLevel(HDRLum_LClampSampler, tc, 0));",
+    "\t\t\tfSky += GetLuminance(a.Albedo) == 0 ? 1.0 / 60.0 : 0.0;",
+    "\t\t}",
+    "\tfloat k = saturate((fSky - ML_SKY_SHARE0) / (ML_SKY_SHARE1 - ML_SKY_SHARE0));",
+    "\tfAlbedo = lerp(0.2, ML_SKY_UP, k * k * (3 - 2 * k));",
+    "#endif",
+    "\treturn fAlbedo;",
+    "}",
+    ""
+   ]
+  },
+  {
+   "at": 159,
+   "remove": 0,
+   "ctx": "0d8e3ae9c61bd402",
+   "insert": [
+    "#if %_RT_SAMPLE1",
+    "\tfloat fSkyAlbedo = MlSkyAlbedo();",
+    "#endif"
+   ]
+  },
+  {
+   "at": 190,
+   "remove": 1,
+   "ctx": "fa15db2053b30743",
+   "insert": [
+    "\t\t\tbaseColorLum = fSkyAlbedo;"
+   ]
+  }
+ ]
+}

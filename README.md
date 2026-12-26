@@ -1,16 +1,18 @@
 # MoodyLight
 
-Interior light for *Kingdom Come: Deliverance II*: dark corners stay dark, but you can read them. The lit parts of a
-room, window light and lamp pools, stay as the game has them. Outdoors nothing changes.
+Light for *Kingdom Come: Deliverance II*: dark corners stay dark, but you can read them. Daylight no longer leaks through walls into rooms, and
+looking up into a cloudy sky no longer turns the picture down as much.
 
 **Not released yet.** This repository holds the work in progress; there is no download. Part of the Moody suite
 (MoodyRain, MoodyClouds, MoodyWeather, MoodyLUT).
 
 ## How it works
-- An engine pak patches one shader, `DeferredShading.cfx`, and in it only the ambient occlusion pass (SSDO): the corner
-  shadow never swallows all the light that reaches a corner.
-- A small Lua switch turns it on only inside buildings (the game's own area label `interior`) and fades it in and out
-  over about three seconds.
+- **A Lua mod** sets four light values of the game (reach of bounced light, daylight at windows, light on faces, contact shadow inside rooms) and
+  switches the first shader on. `mi_off` puts everything it set back.
+- **An engine pak** patches two shaders. `Total_Illumination.cfx`: cells of the light grid that hold both sides of a thin wall shine into the
+  room with the daylight of the outer side; light from nearer than two metres is limited to what honest light there can reach.
+  `HDRPostProcess.cfx`: the meter of the automatic exposure takes the sky for a dark surface, so a picture full of sky was turned down; the more
+  sky, the brighter the surface it now counts as. This one is always on while the pak is installed.
 - Measured facts, with dates and numbers: [docs/FINDINGS.md](docs/FINDINGS.md).
 
 ## Build (developers)

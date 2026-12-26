@@ -1,22 +1,92 @@
-"""Build MoodyLight from your own KCD2 installation (patch -> ShaderCacheGen -> engine pak).
+"""Build MoodyLight's engine pak from your own KCD2 installation (patches -> ShaderCacheGen -> dist/package/Engine/MoodyLight.pak).
 
-  python -I tools/build.py --game "<KCD2 folder>" --modtools "<KCD2 Mod Tools folder>" [--from-work]
+  python -I tools/build.py --game "<KCD2 folder>" --modtools "<KCD2 Mod Tools folder>" [--from-work] [--set ML_X=v ...] [--install]
 
-Patches one shader, DeferredShading.cfx, and in it only the SSDO pass (ambient occlusion). The game compiles the GPU code itself into its user cache.
-The pipeline is tools/_moodykit/shader.py (generated from the MoodySuite toolkit).
+Two shaders in one pak:
+  Total_Illumination.cfx  light that leaks through thin walls into rooms. The change is in its include CommonSVO.cfi, which is written into the
+                          shader in place of the #include, so no other shader sees it. Off until the Lua mod turns it on (cvar dial "leak").
+  HDRPostProcess.cfx      the metering: a picture full of sky is turned down less. Always on, the pass can be given no switch.
+The game compiles the GPU code itself into its user cache. Pipeline: tools/_moodykit/shader.py (generated from the MoodySuite toolkit).
+--set changes a tuning value for this build only, --install copies the pak into the game (closed) and drops the old binaries from the user cache;
+the line in pak.cfg: moody pak enable light.
 """
+import argparse
 import os
+import shutil
 import sys
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _moodykit import shader  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MOD = shader.ShaderMod(ROOT, 'MoodyLight', 'ML',
-                       cfx='Shaders/HWScripts/CryFX/DeferredShading.cfx',
-                       cfxb='Shaders/Cache/D3D12/deferredshading.cfxb',
-                       patch='src/shader/DeferredShading.patch.json',
-                       user_cache='deferredshading@*')
+FX, BIN = 'Shaders/HWScripts/CryFX/', 'Shaders/Cache/D3D12/'
+
+
+def part(cfx, name):
+    return shader.ShaderMod(ROOT, 'MoodyLight', 'ML', cfx=FX + cfx, cfxb=BIN + name.lower() + '.cfxb', patch='src/shader/%s.patch.json' % name,
+                            shader_list='src/shader/%s.list.txt' % name, user_cache=name.lower() + '@*')
+
+
+GRID, INCLUDE, METER = part('Total_Illumination.cfx', 'Total_Illumination'), part('CommonSVO.cfi', 'CommonSVO'), part('HDRPostProcess.cfx', 'HDRPostProcess')
+
+
+def with_include(cfx, include):
+    line = b'#include "CommonSVO.cfi"'
+    if cfx.count(line) != 1:
+        sys.exit('Total_Illumination.cfx of your game does not include CommonSVO.cfi once (game patch?)')
+    return cfx.replace(line, include)
+
+
+def sources(game, from_work=False, sets=()):
+    """-> [(shader, vanilla bytes, our bytes)]"""
+    inc, met = INCLUDE.modded_cfx(game, from_work), METER.modded_cfx(game, from_work)
+    values, unknown = dict(s.split('=', 1) for s in sets), None
+    for i, raw in enumerate((inc, met)):
+        text, missing = GRID.set_values(raw.decode('utf-8').replace('\r\n', '\n'), values)
+        unknown = set(missing) if unknown is None else unknown & set(missing)
+        raw = text.replace('\n', '\r\n').encode('utf-8')
+        inc, met = (raw, met) if i == 0 else (inc, raw)
+    if unknown:
+        sys.exit('unknown tuning values: %s' % ', '.join(sorted(unknown)))
+    van = GRID.vanilla_cfx(game)
+    return [(GRID, van, with_include(van, inc)), (METER, METER.vanilla_cfx(game), met)]
+
+
+def build(game, modtools, from_work=False, sets=()):
+    print('MoodyLight %s, shaders from %s' % (GRID.version, 'work/' if from_work else 'the patches'))
+    files = []
+    for mod, vanilla, ours in sources(game, from_work, sets):
+        print('- compiling %s' % mod.cfx.split('/')[-1])
+        files += [(mod.cfx, ours), (mod.cfxb, mod.compile_cfxb(modtools, ours, vanilla))]
+    shutil.rmtree(GRID.pkg, ignore_errors=True)
+    os.makedirs(os.path.join(GRID.pkg, 'Engine'))
+    pak = os.path.join(GRID.pkg, 'Engine', GRID.pak_name)
+    with zipfile.ZipFile(pak, 'w', zipfile.ZIP_STORED) as z:
+        for name, data in files:
+            z.writestr(name, data)
+    print('- wrote %s' % pak)
+    return pak
+
+
+def install(pak, game):
+    if shader.game_running():
+        sys.exit('close the game first')
+    shutil.copyfile(pak, os.path.join(game, 'Engine', GRID.pak_name))
+    print('- installed Engine/%s, %d old binaries dropped from the user cache' % (GRID.pak_name, GRID.clear_user_cache() + METER.clear_user_cache()))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    GRID._folders(ap)
+    ap.add_argument('--from-work', action='store_true', help='build work/CommonSVO.cfi and work/HDRPostProcess.cfx instead of the patches')
+    ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
+    ap.add_argument('--install', action='store_true')
+    a = ap.parse_args()
+    pak = build(*GRID.paths(a), a.from_work, a.set)
+    if a.install:
+        install(pak, a.game)
+
 
 if __name__ == '__main__':
-    MOD.main_build(__doc__)
+    main()

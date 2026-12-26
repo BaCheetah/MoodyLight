@@ -1,0 +1,40 @@
+{
+ "target": "Shaders/HWScripts/CryFX/CommonSVO.cfi",
+ "vanilla_sha256": "58ba9c5d125624515f4559bcaf747a547802eeb452ed23a27aa0d4cb2a04ef80",
+ "vanilla_lines": 3257,
+ "ops": [
+  {
+   "at": 830,
+   "remove": 0,
+   "ctx": "cd9818d0f95dda94",
+   "insert": [
+    "// MoodyLight: tuning begin",
+    "#define ML_LEAK_LIMIT 0.010f",
+    "#define ML_LEAK_NEAR 1.0f",
+    "#define ML_LEAK_FAR 2.0f",
+    "// MoodyLight: tuning end",
+    "// A cell that holds both sides of a thin wall keeps the daylight of the outer side and shines with it into the room. Light from cells",
+    "// nearer than ML_LEAK_NEAR to ML_LEAK_FAR metres is limited softly to ML_LEAK_LIMIT: honest light nearby is far weaker than that.",
+    "// On by the cvar e_svoTI_Troposphere_Layer1_Rand (0 = the game's light, 1 = limited), which the game leaves at 0 and does not use.",
+    "float MlLeak(float fDist, float3 vLight)",
+    "{",
+    "#if %_PS",
+    "\tfloat fNear = 1.0f - smoothstep(ML_LEAK_NEAR, ML_LEAK_FAR, fDist);",
+    "\treturn lerp(1.0f, 1.0f / (1.0f + GetLuminance(vLight) / ML_LEAK_LIMIT), fNear * saturate(SvoTreeSettings4.y));",
+    "#else",
+    "\treturn 1.0f;",
+    "#endif",
+    "}",
+    ""
+   ]
+  },
+  {
+   "at": 952,
+   "remove": 1,
+   "ctx": "2857a635f0b6f53a",
+   "insert": [
+    "\t\t\t\t\tfloat fDot = MlLeak(fDistance, vRGBD.xyz);"
+   ]
+  }
+ ]
+}

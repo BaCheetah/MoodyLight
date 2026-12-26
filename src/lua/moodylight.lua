@@ -1,15 +1,18 @@
--- MoodyLight 0.2: light for dark rooms by engine dials alone, no shader, no engine pak (docs/FINDINGS.md sections 31-35).
+-- MoodyLight 0.3: light for dark rooms by engine dials (docs/FINDINGS.md sections 31-37), and a switch for the shaders in
+-- Engine/MoodyLight.pak (sections 38-40). Without the pak the dial "leak" does nothing.
 --   room    e_svoTI_PropagationBooster: how far bounced light travels; light for dark corners, the open air stays as it is
 --   window  wh_e_ReflexLightDiffuseMultiplier: the game's own daylight at windows and doors, x the game's value; read when a
 --           light is loaded, so it is written at the game start (a change while playing loads the lights near by again)
 --   face    r_3PLAverageIlluminanceAttenuationMin: floor of the game's own light on people, which a dark room turns off
 --   shadow  e_svoTI_SSAOAmount: share of the game's contact shadow, ONLY INSIDE rooms (outside less of it only costs black)
+--   leak    e_svoTI_Troposphere_Layer1_Rand: a value the game leaves at 0 and does not use; our shader reads it: 1 = daylight
+--           no longer leaks through thin walls into corners, 0 = as the game. The sky part of the pak has no switch.
 -- Inside = a closed room around the CAMERA (quest scenes park the player elsewhere): 13 rays up and 12 to the sides against
 -- static objects, or the area label "interior" with a roof above. 79 of 79 rooms, 0 of 100 open places (sections 24, 28, 29;
 -- tests/test_switch.py). Polled every POLL_MS; only while the state changes a short fade runs (FADE_MS in steps of STEP_MS).
 -- A roof without walls = "under": logged for the marker in tools/light.ahk, the light treats it as outside.
 -- Nothing is saved, no quality cvar is touched, a dial another mod has set is left alone.
--- Console: mi_status, mi_why, mi_on, mi_off, mi_set room|window|face|shadow <value>, mi_force in|out|auto. Log tag [MoodyLight].
+-- Console: mi_status, mi_why, mi_on, mi_off, mi_set room|window|face|shadow|leak <value>, mi_force in|out|auto. Log tag [MoodyLight].
 
 MoodyLight = MoodyLight or {}
 local M = MoodyLight
@@ -21,6 +24,7 @@ local DIALS = {
 	{ id = "window", cvar = "wh_e_ReflexLightDiffuseMultiplier", game = 0.56, value = 2, low = 0.5, high = 3, rel = true, early = true },
 	{ id = "face", cvar = "r_3PLAverageIlluminanceAttenuationMin", game = 0.0015, value = 0.01, low = 0, high = 0.1 },
 	{ id = "shadow", cvar = "e_svoTI_SSAOAmount", game = 1, value = 0.8, low = 0.3, high = 1, rel = true, inside = true },
+	{ id = "leak", cvar = "e_svoTI_Troposphere_Layer1_Rand", game = 0, value = 1, low = 0, high = 1 },
 }
 local WINDOW_RADIUS = 60
 
@@ -291,7 +295,7 @@ if not M.registered then
 	System.AddCCommand("mi_why", "MoodyLight.Why()", "MoodyLight: inside or not, and why")
 	System.AddCCommand("mi_on", "MoodyLight.On()", "MoodyLight: more light in dark rooms")
 	System.AddCCommand("mi_off", "MoodyLight.Off()", "MoodyLight: as the game")
-	System.AddCCommand("mi_set", "MoodyLight.Set('%line')", "MoodyLight: room|window|face|shadow <value>")
+	System.AddCCommand("mi_set", "MoodyLight.Set('%line')", "MoodyLight: room|window|face|shadow|leak <value>")
 	System.AddCCommand("mi_force", "MoodyLight.Force('%line')", "MoodyLight: in | out | auto")
 	-- before the level loads, so every window light is loaded with it
 	if M.on then for _, d in ipairs(DIALS) do if d.early then write(d, 1) end end end

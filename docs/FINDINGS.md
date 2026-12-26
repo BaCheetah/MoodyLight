@@ -521,3 +521,55 @@ Patch / wall beside it in nits (ratio), far corner of the tavern of Miskovice at
 - `e_svoTI_InjectionMultiplier` 0.5 halves both (4.7). Room dial 1: 4.6, so our dial does not make the ratio worse. `e_svoTI_Active` 0 changed nothing within 10 s: says nothing.
 - Bakery of Pritoky: with look 5 the corner is level with the wall (1.3).
 - Candidate for night 19: indoor sun 0.1-0.15 with the room dial higher. Risk: rooms with real sun on the floor lose their bounce too.
+
+## 38. Corner light: how common it is, and why no dial takes it away (2026-12-26 02:15-04:50, night 19 C2 / C3, look 5 as base, MoodyBot `experiments/corner_scan.py`, `cvar_scout.py`)
+- **Scan of 68 rooms** (Kuttenberg map, 13 h, clear sky, four sides each, with bounced sun and with `e_svoTI_IndoorSunMultiplier` 0). Patch = smooth area 2.5 times brighter than the wall around it that loses 45 % or more
+  without the bounced sun: over 1 % of the picture in **34 rooms** (73 of 272 views), over 3 % in 17 rooms. Worst: attics and log huts (`mines_hut`, `k048`, `k049`), plaster rooms on upper floors (`k060`, `k092`, `k053`).
+- **The same light carries the rooms.** Without bounced sun the median view keeps 0.83 of its brightness, one view in ten only half; without sun and sky the attics go to 0.02-0.36. So taking the light away is no cure.
+- **Tavern corner** (patch / wall in nits): base 0.43 / 0.135 (3.2), sun 0 0.21 / 0.108 (1.9), sky 0 0.27 / 0.110 (2.4), both 0 0.043 / 0.081 (0.5): the patch is about half sun and half sky, and nothing else.
+  Minimum reflectance, kernel spread, screen depth trace, injected portals and a full contact shadow change nothing there (3.1-3.8).
+- **Dial pairs against the wall around the patches, room brightness in brackets** (median and range of `k048`, `k049`, `k060`, `k092`, `mines_hut`): sun 0 x0.86 (0.59), sun 0.1 + room 1.3 **x0.94 (1.00, from 0.79 to 1.39)**,
+  sun 0.1 + sky 0.1 + room 1.4 x0.87 (0.93, from 0.64 to 1.43), sun 0 + sky 0.1 + room 1.4 x0.87 (0.90, from 0.40 to 1.32), sun and sky 0 + room 1.6 x0.32 (0.99, from 0.04 to 2.27). At equal room brightness the patch stays:
+  the dials scale both alike, and what pays for them differs from room to room.
+- In the tavern alone sun 0.1 + room 1.3 gives 2.6 and sun 0 + room 1.4 gives 2.2 instead of 3.1. Not worth a dial that turns other rooms dark or bright.
+
+## 39. Where the corner patch comes from, and a shader that takes it away (2026-12-26 04:50-07:10, night 19 C4, prototype only: MoodyBot `notes/night19/svoexp`, never released)
+Patched copy of `Total_Illumination.cfx` with `CommonSVO.cfi` written into it, several variants in one build, switched live by a cvar the game leaves at 0. Tavern corner of Miskovice, patch / wall in nits, room = middle of the picture.
+
+| variant | patch / wall | room | darkest tenth |
+|---|---|---|---|
+| the game's shader, look 5 | 3.1-3.6 | 1.00 | 1.00 |
+| light from back faces dropped (the engine's own line, commented out in the source), soft / x3 / x8 | 3.6 / 4.0 / 3.6 | 0.90 / 0.81 / 0.76 | 0.97 / 0.94 / 0.92 |
+| propagation rays start at the wall instead of 1.5 voxels along the ray | patch x0.87, its wall x0.84 | 0.94 | 0.95 |
+| **only light from voxels nearer than 1.5 m** / only from farther | patch x1.15 / x0.07 | 0.45 / 0.59 | 0.72 / 0.68 |
+| near light x0.3 | 1.0 | 0.65 | 0.74 |
+| near light x0.3, room dial 1.35 instead of 1.2 | 0.9 | 0.92 | 0.92 |
+| **near light limited softly at 0.016 / 0.012 / 0.010 / 0.008 / 0.006** | **1.6 / 1.4 / 1.3 / 1.2 / 1.0** | 0.97 / 0.97 / 0.96 / 0.93 / 0.91 | 1.00 / 0.99 / 0.99 / 0.96 / 0.95 |
+
+- **The source is the wall itself.** A cell of the light grid that holds both sides of a thin wall stores the daylight of the outer side and shines with it into the room; the pixels within about a metre see it. The normals in the
+  grid do not tell the sides apart (dropping back faces takes light from everywhere alike).
+- **What tells the leak apart is its brightness**: it is lit like an outer wall, honest light from a surface nearby in a room is far weaker. So the cure limits only light that comes from nearer than 1-2 m, with
+  `L / (1 + L / limit)`: at 0.256 and above nothing changes, at 0.064 the patch starts to fall, at 0.010 it is gone. No dial has to make up for it.
+- Longer reach is worse: limit 0.010 up to 3 m room x0.93, up to 5 m x0.90 and the patch stays the same.
+- Hall by day x0.91-0.98 (its own drift 0.96-1.05), tavern at night with candles x1.01: unchanged. Bakery of Pritoky 1.4 -> 0.9, room x0.95-0.99. `k031` (log hut, light through many gaps) 5.0 -> 3.1, room x0.85-0.95.
+- In the hall and in `k060` the bright areas of the scan (§38) stay: that light comes from farther than 4 m, so it is honest light from windows.
+- Price: MoodyLight would need an engine pak again (one file, `Total_Illumination.cfx`, no other Moody mod owns it). Cost in frame time not measured.
+- **Judged in 19 scenes with limit 0.010** (07:12-07:45, look 5 before, between and after; picture MoodyBot `reports/night19/corners.jpg`). Tavern corner, patch / wall: 9 h **4.4 -> 1.2**, 13 h grey sky 2.7 -> 1.3, 17 h 2.2 -> 1.2,
+  dusk 19.8 h 1.9 -> 1.4. All scenes, median: darkest tenth x0.96, middle x0.96, brightest tenth x0.97.
+  - Rooms with a lot of leak light lose more, and look better for it: attic `k053` middle x0.57 (light on a third of the picture was leak), log hut `k048` x0.69 (a beam that glowed), alcove `k115` brightest tenth x0.28
+    (it was burnt out white, now the plaster and its drawing can be seen).
+  - Unchanged: barn with light through the slits x0.98, street of Miskovice x0.99, lane in Kuttenberg x1.02 (dark parts x0.89), rooms at night with candles x1.04-1.09 (their own drift).
+- Open: a look in the game by the user, cost in frame time, other versions of the light setting (the grid is coarser on lower settings), quality cvars untouched.
+- **Scan of 41 rooms with the limit on and off** (07:46-08:36, 13 h, four sides each): it takes a visible patch away in **35 rooms** (more than 0.5 % of a view; 25 rooms more than 1 %). Mostly glowing beams and seams under thatched
+  roofs, a white alcove (`k115`), a seam along the eaves (`k055`), cloth, plaster beside beams. Median over 164 views: middle x0.95, darkest tenth x0.95; one view in ten loses 20 % or more (attics that were lit by leaks).
+  Camera places of twelve of them: MoodyBot `spots/cams.json`, `leak_*`. Compare tour ready: MoodyBot `showcase/corner_tour.toml`.
+
+## 40. MoodyLight 0.3: both shaders built in (2026-12-26 10:47-11:01)
+- **User after the compare tour (9 stops, prototype `d5` + sky `e04`): "10/10", new "beats today into the ground, above all the barn is simply wrong with today".** Looking up: no change seen, as wanted.
+- One engine pak with two shaders: `Total_Illumination.cfx` (its include `CommonSVO.cfi` patched and written in) and `HDRPostProcess.cfx` (metering, MoodyClouds FINDINGS 53). Limit 0.010 nearer than 1-2 m; sky up to albedo 0.4.
+- The leak limit is a dial of the Lua mod now (`leak`, cvar `e_svoTI_Troposphere_Layer1_Rand`, 0 or 1), so `mi_off` and `mi_set leak 0` switch it live. It stays away when the cvar is not 0 at the start (somebody uses the game's
+  own atmosphere). The sky part has no switch.
+- **The build measures like the prototype**: tavern corner at 9 h, patch / wall 4.3 with `leak` 0, 1.2 with 1 (prototype 4.4 / 1.2); alcove `k115` brightest hundredth 11.8 -> 3.0 nits; sky at 15 / 33 / 55 / 77 degrees
+  0.96 / 0.76 / 0.69 / 0.70 (prototype 0.97 / 0.76 / 0.70 / 0.70, without 0.98 / 0.77 / 0.60 / 0.52). A plain start switches all five dials on by itself.
+- A trap for tests: MoodyBot's `cvar_scout` sends `mi_off` before it measures, so `mi_status` says "off" there.
+- Before a release: cost of both shaders, one zip for pak and mod, player pages.

@@ -1,8 +1,9 @@
 # Changelog
 
 ## Unreleased
-- **Readable Corners, Dark Mood Kept**: inside buildings the corner shadow no longer swallows all the light, so dark
-  corners show their wood and plaster while window light and lamp pools stay as the game has them (about 1.6 times
-  brighter in the darkest parts, lit parts within 6 %).
-- **Only Indoors**: the change fades in over about three seconds when you enter a building and out when you leave;
-  outdoors the game's own shadow stays.
+- **Readable Corners, Dark Mood Kept**: daylight from windows and bounced light reach further into a room, so dark corners show their wood
+  and plaster. The deepest blacks stay.
+- **No Daylight Through Walls**: white patches in room corners, glowing beams and bright seams under roofs are gone. They were daylight that
+  leaked through thin walls.
+- **A Calm Sky**: looking up into a cloudy sky no longer turns the picture down as much.
+- **Faces**: people in dark rooms get a little more of the game's own light.

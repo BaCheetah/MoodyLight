@@ -6,7 +6,7 @@ import lupa.luajit21 as lupa
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUB = r'''
 LOG, CMD, SETS, TIMERS, RELOADS = {}, {}, 0, {}, 0
-CV = { e_svoTI_PropagationBooster = %s, wh_e_ReflexLightDiffuseMultiplier = %s, r_3PLAverageIlluminanceAttenuationMin = %s, e_svoTI_SSAOAmount = %s }
+CV = { e_svoTI_PropagationBooster = %s, wh_e_ReflexLightDiffuseMultiplier = %s, r_3PLAverageIlluminanceAttenuationMin = %s, e_svoTI_SSAOAmount = %s, e_svoTI_Troposphere_Layer1_Rand = %s }
 local function light(x) return { bActive = true, GetWorldPos = function() return { x = x, y = 0, z = 0 } end, OnPropertyChange = function() RELOADS = RELOADS + 1 end } end
 LIGHTS = { light(5), light(40), light(500) }
 System = { LogAlways = function(s) LOG[#LOG + 1] = s end, AddCCommand = function(n, c) CMD[n] = c end, GetCVar = function(n) return CV[n] end,
@@ -33,25 +33,26 @@ def check(name, ok, more=''):
     print('%-4s %s %s' % ('ok' if ok else 'BAD', name, '' if ok else more))
 
 
-def new(room='1', window='0.56', face='0.0015', shadow='1'):
+def new(room='1', window='0.56', face='0.0015', shadow='1', leak='0'):
     L = lupa.LuaRuntime(unpack_returned_tuples=True)
-    L.execute(STUB % (room, window, face, shadow))
+    L.execute(STUB % (room, window, face, shadow, leak))
     with open(os.path.join(ROOT, 'src', 'lua', 'moodylight.lua'), encoding='utf-8') as f:
         L.execute(f.read())
     G = L.globals()
     return G, lambda: tuple(None if x is None else round(x, 5) for x in (
-        G.CV.e_svoTI_PropagationBooster, G.CV.wh_e_ReflexLightDiffuseMultiplier, G.CV.r_3PLAverageIlluminanceAttenuationMin, G.CV.e_svoTI_SSAOAmount))
+        G.CV.e_svoTI_PropagationBooster, G.CV.wh_e_ReflexLightDiffuseMultiplier, G.CV.r_3PLAverageIlluminanceAttenuationMin, G.CV.e_svoTI_SSAOAmount,
+        G.CV.e_svoTI_Troposphere_Layer1_Rand))
 
 
 def said(G, text):
     return sum(text in s for s in G.LOG.values())
 
 
-GAME, IN, OUT = (1, 0.56, 0.0015, 1), (1.2, 1.12, 0.01, 0.8), (1.2, 1.12, 0.01, 1)
+GAME, IN, OUT = (1, 0.56, 0.0015, 1, 0), (1.2, 1.12, 0.01, 0.8, 1), (1.2, 1.12, 0.01, 1, 1)
 G, v = new()
-check('main menu: only the window dial, before the level loads', v() == (1, 1.12, 0.0015, 1), v())
+check('main menu: only the window dial, before the level loads', v() == (1, 1.12, 0.0015, 1, 0), v())
 G.gameplay(True)
-check('gameplay in a room: all four', v() == IN, v())
+check('gameplay in a room: all five', v() == IN, v())
 check('  no window light had to be loaded again', G.RELOADS == 0, G.RELOADS)
 n = G.SETS
 G.gameplay(True)
@@ -70,7 +71,10 @@ check('on again', v() == IN and G.RELOADS == 4, (v(), G.RELOADS))
 G.run('mi_set', 'room 1.35')
 G.run('mi_set', 'face 0.02')
 G.run('mi_set', 'shadow 0.7')
-check('mi_set', v() == (1.35, 1.12, 0.02, 0.7), v())
+check('mi_set', v() == (1.35, 1.12, 0.02, 0.7, 1), v())
+G.run('mi_set', 'leak 0')
+check('the leak switch alone', v() == (1.35, 1.12, 0.02, 0.7, 0), v())
+G.run('mi_set', 'leak 1')
 G.run('mi_set', 'window 1')
 check('window x1 = as the game', v()[1] == 0.56 and G.RELOADS == 6, v())
 G.run('mi_set', 'room 9')
@@ -80,20 +84,24 @@ for line in ('abc', '1.4', 'room', 'room x', ''):
     before = v()
     G.run('mi_set', line)
     check('nonsense changes nothing: %r' % line, v() == before)
-check('usage names every dial', all(said(G, 'usage: mi_set %s' % d) for d in ('room', 'window', 'face', 'shadow')))
+check('usage names every dial', all(said(G, 'usage: mi_set %s' % d) for d in ('room', 'window', 'face', 'shadow', 'leak')))
 G.run('mi_status')
 check('the lines light.ahk reads', said(G, '[MoodyLight] status: on, force auto') > 0 and said(G, '[MoodyLight] inside at ') > 0)
 logs += list(G.LOG.values())
 G, v = new(room='1.5')
 G.gameplay(True)
 G.gameplay(True)
-check('another mod uses the room dial: left alone, said once, the others work', v() == (1.5, 1.12, 0.01, 0.8) and said(G, 'another mod') == 1, v())
+check('another mod uses the room dial: left alone, said once, the others work', v() == (1.5, 1.12, 0.01, 0.8, 1) and said(G, 'another mod') == 1, v())
 G.run('mi_set', 'room 1.3')
 check('  mi_set takes it over', v()[0] == 1.3)
 G.run('mi_off')
-check('  off gives the other value back', v() == (1.5, 0.56, 0.0015, 1), v())
+check('  off gives the other value back', v() == (1.5, 0.56, 0.0015, 1, 0), v())
 logs += list(G.LOG.values())
-G, v = new('nil', 'nil', 'nil', 'nil')
+G, v = new(leak='2')
+G.gameplay(True)
+check('somebody uses the game\'s atmosphere: the leak dial stays away', v() == IN[:4] + (2,), v())
+logs += list(G.LOG.values())
+G, v = new('nil', 'nil', 'nil', 'nil', 'nil')
 G.gameplay(True)
 G.run('mi_status')
 G.run('mi_off')

@@ -1,9 +1,10 @@
-"""Play build for the user (dev, never released): MoodyLight as a mod of its own.
+"""Play build for the user (dev, never released): the Lua mod and the engine pak.
 
-  python -I tools/play.py build | install | remove [--old] [--game <KCD2 folder>]     (install / remove: game closed)
-  0.2 (default): src/lua/moodylight.lua, engine dials only. The engine pak must be OUT of pak.cfg (moody pak disable light): without the
-      old switch its shader is on everywhere.
-  --old = 0.1: src/dev/moodylight_inside.lua, needs the engine pak (moody pak enable light).
+  python -I tools/play.py build | install | remove [--game <KCD2 folder>]     (install / remove: game closed)
+  build    the Lua mod only (dist/moodylight); the pak: tools/build.py
+  install  the Lua mod, dist/package/Engine/MoodyLight.pak and its line in pak.cfg
+  remove   both out: the mod goes, the line in pak.cfg is switched off (the pak file stays)
+Way back to 0.2 (dials only): mi_set leak 0 for the corners, moody pak disable light for both shaders. 0.1: git, cb3c39e.
 Key in game: tools/light.ahk, F7 = MoodyLight on / off (file moodylight_in.lua in the game folder).
 """
 import argparse
@@ -13,8 +14,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(ROOT), 'moodykit'))
 import luamod  # noqa: E402
+import pakcfg  # noqa: E402
 
-MOD = 'moodylight'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build as pak  # noqa: E402
+
+MOD, TABLE, TEXT = 'moodylight', 'MoodyLight', 'Dev build: more light in dark rooms, no daylight through walls, a calmer eye under the sky.'
 MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
 <kcd_mod>
   <info>
@@ -52,35 +57,32 @@ do
 	M.lastId = inbox()
 end
 """
-VERSIONS = {
-    False: dict(file=('src', 'lua', 'moodylight.lua'), table='MoodyLight', version='0.2.0', text='Dev build: more light in dark rooms, engine dials only.'),
-    True: dict(file=('src', 'dev', 'moodylight_inside.lua'), table='MoodyInside', version='0.1.0', text='Dev spike: softer corners and more bounce light inside buildings.'),
-}
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('verb', choices=['build', 'install', 'remove'])
-    ap.add_argument('--old', action='store_true', help='version 0.1 with the engine pak')
     ap.add_argument('--game', default=os.environ.get('KCD2_GAME'))
     a = ap.parse_args()
-    v = VERSIONS[a.old]
     if not a.game and a.verb != 'build':
         sys.exit('--game or KCD2_GAME required')
     if a.verb == 'remove':
-        return luamod.uninstall(MOD, a.game)
+        luamod.uninstall(MOD, a.game)
+        return print(pakcfg.select(a.game, [pak.GRID.pak_name], None))
     src, dist = (os.path.join(ROOT, 'dist', d) for d in ('play_src', MOD))
     os.makedirs(src, exist_ok=True)
-    with open(os.path.join(ROOT, *v['file']), encoding='utf-8') as f:
+    with open(os.path.join(ROOT, 'src', 'lua', MOD + '.lua'), encoding='utf-8') as f:
         lua = f.read()
     with open(os.path.join(src, MOD + '.lua'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(lua + KEYS % v)
+        f.write(lua + KEYS % dict(table=TABLE))
     with open(os.path.join(src, 'mod.manifest'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(MANIFEST % (v['text'], v['version']))
+        f.write(MANIFEST % (TEXT, pak.GRID.version))
     luamod.build(src, MOD, dist)
     if a.verb == 'install':
+        built = os.path.join(pak.GRID.pkg, 'Engine', pak.GRID.pak_name)
+        if not os.path.exists(built):
+            sys.exit('no engine pak yet: python -I tools/build.py')
         luamod.install(MOD, dist, a.game)
-        print('engine pak: moody pak %s light' % ('enable' if a.old else 'disable'))
+        pak.install(built, a.game)
+        print(pakcfg.select(a.game, [pak.GRID.pak_name], pak.GRID.pak_name))
 
 
 if __name__ == '__main__':
