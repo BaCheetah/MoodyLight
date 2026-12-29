@@ -487,6 +487,9 @@ change of the pixels below 0.05 nits / of the brightest 2 % and above 1 nit, aga
 - **User (2026-12-25 10:45)**: everything above 0.03 is too much, 0.03 is already strong. Test in the game first, finer steps between 0.01 and 0.03 after that.
 - Finer steps (11:27-11:34, same man): 0.015 hardly shows, **0.02 is a soft middle**, 0.025, 0.03 clear. Tour look uses 0.02. **Outside at night still open**: of five places three had nobody standing still, in the
   other two nobody was properly in view.
+- **Outside at night (2026-12-28, 02:09-02:18, MoodyBot night 21, a townsman of our own put into the dark, 22 h, clear, no lamp near, time as good as stopped): 0.01 does not glow.** Coal camp near Kuttenberg, median of the face in nits, start / 0.01 / 0.03 / 0.1, control in between: 0.010 / **0.019 (again 0.017)** /
+  0.052 / 0.28; the ground around him 0.013, the sky 0.021. So with 0.01 his face is as bright as the night around him, you see eyes and beard; with 0.03 it is the brightest thing in the picture, 0.1 is a lit mask. The value of 1.0.0 is right outside too. Beside a torch (street in Kuttenberg, guard and
+  townsman) no value but 0.1 shows. One man, one place: in three other places he stood behind something or was not there. Picture: MoodyBot `reports/night21/face_night.jpg` (start, 0.01, 0.03, brightened).
 
 ## 35. The middle way: softer contact shadows in rooms, window lights (2026-12-25 11:09-11:43, at the user's own camera places; plans MoodyBot `notes/night18/m1-m4`)
 - Why: with the dial alone (§31) the user missed what today's shader does under furniture (light below the table and the chair, edges of the washstand's foot), today's build costs the blacks and draws lines.
@@ -580,3 +583,47 @@ Patched copy of `Total_Illumination.cfx` with `CommonSVO.cfi` written into it, s
   there. MoodyLight's dials were off (`mi_off`), so it is the game.
 - MoodyLight's own test (25 rays) said "outside" at both places all the time. Built the same day as the dials `sky` and `sun`, **not seen in the game yet, held back for 1.1** (night 20): outside by our test = both multipliers 1, inside = the game's. To look at: arcades, gateways, doorways, the change itself.
 
+## 42. The release zip in the game, frame time, page pictures (night 20, 2026-12-26, 15:54-16:32)
+- **The zip runs when it is installed by the README** (all traces of MoodyLight taken out first, zip extracted, the line in `pak.cfg`, the line in `mod_order.txt`): `mi_status` on, room 1.2, window x2, face 0.01, shadow x0.8 (inside), leak 1.
+- **No "clear the shader cache" step is needed.** The user cache held only markers of 16 bytes for `total_illumination@*` (12) and `hdrpostprocess@*` (15), written by a start without the pak. With the line back in `pak.cfg` and the cache untouched the next start compiled 7 and 9 of them from
+  our pak. Without the pak all of them are markers again.
+- `System.LoadTextFile("Shaders/HWScripts/CryFX/Total_Illumination.cfx")` reads the shader source of the pak that wins, our marker `MlLeak` is found in it. Idea for 1.1: `mi_status` can say "the line in pak.cfg is missing" by itself.
+- **Frame time** (table in MoodySuite `docs/COST.md`): dark attic +0.03 ms (noise 0.04), empty road +0.23 ms (noise 0.31). Inside nothing, outside very little.
+- **Pictures** (13 scenes, `mi_off` against `mi_on`, MoodyLUT off, HDR): clearest are the alcove `k115`, the beam under the thatched roof and the tavern corner; for "dark rooms" the hall in Kuttenberg (`hall2`: ceiling, pillar and table cloth come out). Without MoodyLUT the rooms do not look washed
+  out, so the sentence on the page stands. On the page they are brightened (up to x3) with one gain for both halves.
+- Trap: the first run lost its pictures. A big file extraction ran next to the start of the game and OBS did not hook (702, MoodyBot FINDINGS 42 again), and stopping it in the middle of a shot left OBS recording. The chain checks the OBS picture after every load now.
+
+## 43. The yard fix measured: rare places, strong effect, no jump at doors (night 20, 2026-12-26, 16:43-18:22)
+Build of the day with the two outside dials of section 41 (`sky`, `sun`), storm profile, 13 h, median of the ground / picture in nits with the game's cut against without it.
+- **44 places in and around Kuttenberg, Miskovice, Pritoky: 2 of the 18 open ones are hit.** Church lane 3072.2 696.1 (0.34 -> 2.93, **x8.6**) and the gate five metres on, 3077.6 695.1 (0.046 -> 0.354, **x7.3**). The other 16 lie between x0.88 and x1.03 (people, animals and clouds move between the two shots). Under a bright sky the lane differs far less than in a storm.
+- **Roofs without walls: 9 of 9 unchanged** (x0.96 to x1.01): arcades, gateways, sheds. No side effect found.
+- One narrow gap between houses (3127.6 645.1) gains x1.8 without the cut, but our own test calls it "inside", so the fix does not touch it.
+- **19 rooms unchanged where there is light to measure.** Factors above 1.3 only below 0.013 nits (black on every display), that is noise. By our test all closed rooms stay "inside", so the game's cut stays there.
+- **Doors: four rooms walked out and in, with the fix and without. No jump that the game does not have**, also not two to four seconds after the door when our test changes sides. Standing, the largest step in half a second is 10 % with the fix and 7 % without (outside, clouds moving), the end values inside are the same
+  (0.03 / 0.10 / 2.97 / 1.61 against 0.03 / 0.09 / 2.99 / 1.60 nits). Outside the values drift by a factor of two within a minute because of the clouds, in both settings: compare jumps there, not levels.
+- **Where the game goes wrong is not marked in the level file**: the bright and the dark place of the lane lie in the same visibility area, no clip volume within 10 m, no light box that holds only one of them. It is computed by the engine, so it cannot be predicted from the data, only seen.
+- State: works, small, held back for 1.1. Open: the user's look in a compare tour.
+
+## 44. The leak limit on the Trosky map and at other hours: good in houses, too dark in closed tents (2026-12-26 21:36-22:48 and 2026-12-28 01:27-01:57, pak 798474e6 = 1.0.0)
+Same scan as section 39 (13 h, clear, four sides each, `leak` 1 against 0, the other dials as released), 36 places in 14 villages and castles; pictures at the player's eyes.
+- **Houses and attics: as on the Kuttenberg map.** A visible patch goes in **26 of 36 places** (more than 0.5 % of a view; 20 places more than 1 %). Median over 144 views: middle x0.94, darkest tenth x0.91, brightest tenth x0.96 (Kuttenberg x0.95 / x0.95 / x0.97). Strongest under thatched roofs with
+  gaps: attic in Tachov (u016) up to 12 % of the view, middle x0.50-0.59; Nebakov mill x0.46-0.79; Semin x0.64-0.71; Zelejov x0.63-0.85. Looked at: glowing beams, straw and cloth get their drawing back, windows and lamps stay.
+- **Tents lose honest light.** Nomad camp near Vezicko: patchwork tent (1084.0 1903.5) middle **x0.31 / x0.32 / x0.37 / x0.55** on its four sides (5.6 -> 1.8 nits on the brightest), the cloth goes from grey to nearly black; second one (1082.1 1923.5) x0.60 at worst, dark parts x0.42;
+  the closed red tent (1092.9 1928.2) x0.79 and still looks right. On the Kuttenberg map the camp tent at Certovka had x0.69 on one side (dark parts x0.49), overlooked in section 39. Control: see below. Likely reason, not tested: cloth within a metre is lit by the sun and by the ground outside, so it is
+  bright and near at the same time, which is what the limit takes for a leak.
+- **The inside switch does not help there**: by our own test all three nomad tents are "inside" (13 of 13 rays up, 11-12 of 12 to the sides, label yes). What could tell them apart is the material of the roof (`mat_fabric_items`, section 25). Not built, not measured. Good news for that cure (2026-12-28): Indoor Rain Fix has used the same test since 0.2.0, and at the 218 places of night 15 it takes all 9 tents and none of the 79 rooms for cloth.
+- **Control (2026-12-28, 01:29-01:34, game / limit / game / limit / game at 13 h, one side each)**: it is the limit, sure in all three. Middle / darkest / brightest tenth: patchwork tent x0.31 / x0.32 / x0.53, the second one x0.66 / x0.45 / x1.01, the closed red one x0.80 / x0.74 / x0.82; the game's own
+  pictures stay within x1.00-x1.04.
+- **Open canvas roofs and camps are not touched** (01:34-01:43, eight more places on the Trosky map, four sides each: canvas awnings, lean-tos, wagons, forest camps): middle x0.94-x1.09, median x0.99; only the darkest tenth goes down a little (median x0.93, worst x0.68). People walk through these pictures, so single
+  views are soft. So the fault needs a tent that is closed around you: 4 of the 12 cloth places looked at so far (the three of the nomad camp, one side at Certovka).
+- **Attics at 7 h, 17 h and 20 h** (game / limit / game / limit / game, the game's own pictures stay within x0.96-x1.04; 2026-12-26 and 2026-12-28, 15 of 15 taken):
+
+| place | 7 h: patch in nits, share of the view | middle | 17 h | middle | 20 h (dusk) | middle |
+|---|---|---|---|---|---|---|
+| `mines_hut` | 0.83 -> 0.12, 17 % | x0.68 | 1.07 -> 0.15, 15 % | x0.69 | 0.29 -> 0.07, 9 % | x0.77 |
+| `k053` | 1.21 -> 0.22, 6 % | x0.85 | 1.17 -> 0.27, 5 % | x0.86 | 0.24 -> 0.09, 1 % | x0.95 |
+| `k048` | 0.34 -> 0.10, 3 % | x0.87 | 0.87 -> 0.34, 0.5 % | x0.94 | 0.18 -> 0.08, 0.1 % | x0.95 |
+| `k017` | 2.28 -> 0.86, 2 % | x0.98 | 2.67 -> 0.82, 3 % | x1.00 | no patch | x0.92 |
+| `k055` | 0.31 -> 0.07, 3 % | x0.94 | 0.52 -> 0.07, 6 % | x0.90 | 0.16 -> 0.06, 0.7 % | x0.97 |
+
+  **The limit works at every hour as it does at noon**: it takes the patches (to a third or less) and leaves the rest of the attic within 15 %, the straw hut of the mines aside. Nothing open here.

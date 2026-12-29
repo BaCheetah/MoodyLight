@@ -15,10 +15,11 @@ Suite rules: `..\CLAUDE.md` (copyright, design principles, conventions).
   contact shadow shader of 0.1 (`DeferredShading.cfx`) is gone: git `cb3c39e`, paks in `notes/shader_0.1/`.
 - **1.0.0 (2026-12-26, prepared, not released; still missing: a run of the zip in the game, pictures and frame time, MoodyBot night 20 block R)**: exactly the tested 0.3 (same pak, same script) as one zip with both halves. The cure for yards the game
   takes for rooms (FINDINGS 41) is held back for 1.1: `notes/yard_light/yard_light.patch`, apply with `git apply`, test plan MoodyBot night 20.
+- **Waits for the tents** (user, 2026-12-29): the leak limit makes closed tents too dark (FINDINGS 44), cured by script before the release, MoodyBot night 22 block T.
 - **Release steps, first release**: the GitHub repo and its mirror stand; the user creates the Nexus page; page number into `..\suite.toml` (`[mods.light.nexus]`)
-  and `..\pages\content.py` (`URL`), `AGENT_INSTALL.md` copied into MoodyRain, MoodyClouds and MoodyWeather, `python -I pages/gen.py` (now every page names MoodyLight), `python -I tools/build.py --zip-only`;
+  and `..\pages\content.py` (`URL`), its link into the table of `..\pages\AGENT_INSTALL.md`, `python -I pages/gen.py` (now every page names MoodyLight; the guide goes into every repo by itself), `python -I tools/build.py --zip-only`;
   then commit, push, tag, Nexus.
-- **Pages**: `README.md`, `nexus/description.bbcode`, `release/README.txt` and `docs/img/` come from `..\pages\` (`content.py`, `dev_MoodyLight.md`), never edited here.
+- **Pages**: `README.md`, `nexus/description.bbcode`, `release/README.txt`, `docs/img/` and `AGENT_INSTALL.md` come from `..\pages\` (`content.py`, `dev_MoodyLight.md`, `AGENT_INSTALL.md`), never edited here.
 - **Remotes**: `origin` = private Gitea repo, push here; it push-mirrors to the public GitHub repo `BaCheetah/MoodyLight` (since 2026-12-26), the remote `github` is
   fetch-only. **Every push is public at once.** Nothing here may need the private repos (MoodyBot, MoodyCloudRes); citing a MoodyBot run as the source of a finding is fine.
 - Plan: `..\docs\LIGHT_PLAN.md` (suite), facts: [docs/FINDINGS.md](docs/FINDINGS.md), test tour:

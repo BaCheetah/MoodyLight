@@ -12,21 +12,22 @@ INSTALL
 
          engine\MoodyLight.pak
 
-  3. Open Mods\mod_order.txt in Notepad (create it if it does not exist), add this line and
-     save:
+  3. Only if you have a file mod_order.txt in the folder Mods: open it in Notepad, add this
+     line and save. No such file? Skip this step and do not create one, or the game stops
+     loading your other mods.
 
          moodylight
 
   4. Start the game and load a save.
-  Not sure it runs? Open the console with ~ and type mi_status. Unknown command: the line in
-  mod_order.txt is missing. Corners still glow: the line in pak.cfg is missing or sits above
-  engine\shadersbin.pak.
+  Not sure it runs? Open the console with ~ and type mi_status. Unknown command: you have a
+  mod_order.txt without the line moodylight. Corners still glow: the line in pak.cfg is
+  missing or sits above engine\shadersbin.pak.
 
 GOOD TO KNOW
 ------------
   - Manual install, about three minutes. The mod has two halves: an engine file, which
     Vortex and the in-game mod list cannot load, and a small script mod. You copy both at
-    once and add one line to two files.
+    once and add one line to pak.cfg, and one to mod_order.txt if you have that file.
   - One mod per engine file. Does not work together with mods that replace the shaders
     Total_Illumination.cfx or HDRPostProcess.cfx.
   - Other light mods: if a mod such as Enhanced Global Illumination already sets one of the
@@ -43,13 +44,14 @@ GOOD TO KNOW
 
 UNINSTALL
 ---------
-  Delete the folder Mods\moodylight and the file Engine\MoodyLight.pak, and remove the two
-  lines: moodylight from Mods\mod_order.txt, engine\MoodyLight.pak from Data\pak.cfg.
-  Nothing is written into your saves or settings, so you can add or remove it at any time.
+  Delete the folder Mods\moodylight and the file Engine\MoodyLight.pak. Remove the line
+  engine\MoodyLight.pak from Data\pak.cfg and, if you have a mod_order.txt, the line
+  moodylight in there (nothing left in the file? Delete it). Nothing is written into your
+  saves or settings, so you can add or remove it at any time.
 
 UPDATE
 ------
-  - Updating: extract the new zip over the old one, both lines stay.
+  - Updating: extract the new zip over the old one, nothing else to do.
   - Still the old look after an update? Clear the shader cache: close the game and delete
     the folder Saved Games\kingdomcome2\shaders\cache in your Windows user folder; the game
     builds it again (the first minutes can stutter). On AMD also reset the driver's cache:
