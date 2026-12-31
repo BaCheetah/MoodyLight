@@ -7,7 +7,7 @@
 **Daylight belongs at the window, not in the corner.**<br>
 No light through walls · Rooms you can read · Black stays black · A calm sky
 
-**Download on Nexus Mods** (page follows) · [Before you download](#before-you-download) · [Install](#install) · [Changelog](CHANGELOG.md)
+[**Download on Nexus Mods**](https://www.nexusmods.com/kingdomcomedeliverance2/mods/4319) · [Before you download](#before-you-download) · [Install](#install) · [Changelog](CHANGELOG.md)
 
 ## What you will see
 

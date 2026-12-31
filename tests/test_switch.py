@@ -1,7 +1,7 @@
 """The inside switch without the game:  python tests/test_switch.py [old]     (needs lupa; old = src/dev/moodylight_inside.lua, 0.1)
 
 1. the rule on tests/places.json: 217 places on three maps, each [id, truth, roof rays of 5, up rays of 13, side rays of 12, label], truth
-   judged on pictures only (docs/FINDINGS.md section 24);  2. walks seen in play (section 28);  3. timers: a load, a pause, a stolen timer."""
+   judged on pictures only (docs/FINDINGS.md section 24);  2. walks seen in play (section 28);  3. tents;  4. timers: a load, a pause, a stolen timer."""
 import json
 import os
 import sys
@@ -13,10 +13,11 @@ OLD = 'old' in sys.argv[1:]
 FILE = ('dev', 'moodylight_inside.lua') if OLD else ('lua', 'moodylight.lua')
 STUB = r'''
 LOG, TIMERS, CV, NOW, ID, LISTENER = {}, {}, { r_ssdoFadeoutBegin = 2000, r_ssdoFadeoutEnd = 4000, e_svoTI_DiffuseAmplifier = 1,
-  e_svoTI_PropagationBooster = 1, wh_e_ReflexLightDiffuseMultiplier = 0.56, r_3PLAverageIlluminanceAttenuationMin = 0.0015, e_svoTI_SSAOAmount = 1 }, 0, 0, nil
+  e_svoTI_PropagationBooster = 1, wh_e_ReflexLightDiffuseMultiplier = 0.56, r_3PLAverageIlluminanceAttenuationMin = 0.0015, e_svoTI_SSAOAmount = 1,
+  e_svoTI_Troposphere_Layer1_Rand = 0 }, 0, 0, nil
 KILLS = 0
 System = { LogAlways = function(s) LOG[#LOG + 1] = s end, AddCCommand = function() end, GetCVar = function(n) return CV[n] end,
-  SetCVar = function(n, v) CV[n] = v end, GetViewCameraPos = function() N = 0 return { x = 1, y = 2, z = 3 } end }
+  SetCVar = function(n, v) CV[n] = v end, GetSurfaceTypeNameById = function(i) return i end, GetViewCameraPos = function() N = 0 return { x = 1, y = 2, z = 3 } end }
 Script = { SetTimer = function(ms, f) ID = ID + 1 TIMERS[ID] = { at = NOW + ms, f = f } return ID end,
   KillTimer = function(i) KILLS = KILLS + 1 TIMERS[i] = nil end }
 UIAction = { RegisterEventSystemListener = function(t, s, e, f) LISTENER = function() t[f](t) end end }
@@ -24,10 +25,12 @@ CLOCK = 0
 os = { clock = function() return CLOCK end }
 player = { id = 1, GetPos = function() return { x = 1, y = 2, z = 1.35 } end }
 ent_static, g_HitTable = 1, {}
-UPS, SIDES, LABEL = 0, 0, false
+UPS, SIDES, LABEL, CLOTH, AROUND = 0, 0, false, 0, 0       -- so many of the 5 roof rays hit cloth; so many of the points around are under cloth
 XGenAIModule = { IsPointInAreaWithLabel = function() return LABEL end }
--- the order in the mod: 5 roof rays, 13 up, 12 to the sides
-Physics = { RayWorldIntersection = function() N = N + 1
+-- the order in the mod: 5 roof rays, 13 up, 12 to the sides; in the open 16 points around
+Physics = { RayWorldIntersection = function(_, _, _, _, _, _, hits) N = N + 1
+  if hits then hits[1] = { surface = (N <= CLOTH or N > 30) and "mat_fabric_items" or "mat_wood" } end
+  if N > 30 then return N - 30 > 16 - AROUND and 1 or 0 end
   if N <= 5 then return N <= UPS and 1 or 0 end
   if N <= 18 then return N - 5 <= UPS and 1 or 0 end
   return N - 18 <= SIDES and 1 or 0 end }
@@ -103,7 +106,63 @@ check('eaves right after a house', walk([(5, 13, 12, False), (5, 10, 10, False)]
 check('eaves, never inside before', walk([(5, 13, 9, False)]) == ['under'])
 check('street in front of the bathhouse', walk([(5, 13, 12, True), (2, 6, 12, False)])[-1] == 'outside')
 
-# 3. timers
+# 3. tents (section 45): cloth roof = the leak limit rests; the state must not flicker at the edge of an awning
+if not OLD:
+    leak = lambda: round(G.CV.e_svoTI_Troposphere_Layer1_Rand, 3)
+    put = lambda up, side, cloth: (setattr(G, 'UPS', up), setattr(G, 'SIDES', side), setattr(G, 'CLOTH', cloth))
+    said = lambda t: sum(t in s for s in G.LOG.values())
+    put(0, 3, 0)
+    G.load()
+    check('open air: limit on', leak() == 1)
+    put(13, 12, 5)
+    G.run(3000)
+    check('  into a tent: it fades', 0 < leak() < 1, leak())
+    G.run(3000)
+    check('  and is off', leak() == 0 and full())
+    put(0, 3, 0)
+    G.run(6000)
+    check('  out again: on', leak() == 1 and game())
+    n = said('at 1.0')
+    put(5, 3, 3)
+    G.run(6000)
+    check('awning: no room, but cloth', leak() == 0 and game() and said('at 1.0') == n + 1)
+    for c in (2, 3, 2, 4, 2, 3):
+        put(5, 3, c)
+        G.run(2000)
+    check('  its edge does not flicker', leak() == 0 and said('at 1.0') == n + 1)
+    put(5, 3, 1)
+    G.run(6000)
+    check('  the wooden roof beside it ends it', leak() == 1 and said('at 1.0') == n + 2)
+    put(13, 12, 2)
+    G.run(6000)
+    check('a room with a cloth hung under the ceiling stays a room', leak() == 1 and full())
+    G.AROUND = 16
+    G.run(6000)
+    check('  tents outside do not matter in a room', leak() == 1)
+    put(13, 10, 0)
+    G.run(6000)
+    check('  also not with its door open', leak() == 1)
+    G.AROUND = 0
+    put(0, 3, 0)
+    G.run(6000)
+    n = said('at 1.0')
+    G.AROUND = 1
+    G.run(6000)
+    check('a tent some metres away: off before we are in it, no log line', leak() == 0 and game() and said('at 1.0') == n)
+    M = G.MoodyLight
+    M.Why()
+    check('  mi_why says it', said('outside, tent near by: up 0/13') == 1)
+    G.AROUND = 0
+    G.run(4000)
+    G.AROUND = 1
+    G.run(4000)
+    check('  a gap of two polls between two tents: still off', leak() == 0)
+    G.AROUND = 0
+    G.run(12000)
+    check('  walked away: on', leak() == 1)
+    put(13, 12, 0)
+
+# 4. timers
 G.UPS, G.SIDES = 13, 12
 G.load()
 M = G.MoodyInside

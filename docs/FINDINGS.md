@@ -627,3 +627,26 @@ Same scan as section 39 (13 h, clear, four sides each, `leak` 1 against 0, the o
 | `k055` | 0.31 -> 0.07, 3 % | x0.94 | 0.52 -> 0.07, 6 % | x0.90 | 0.16 -> 0.06, 0.7 % | x0.97 |
 
   **The limit works at every hour as it does at noon**: it takes the patches (to a third or less) and leaves the rest of the attic within 15 %, the straw hut of the mines aside. Nothing open here.
+
+## 45. Tents keep their light: the limit rests under cloth (2026-12-30 08:04-08:56, MoodyBot night 22, `experiments/tent_walk.py`, script only, pak 798474e6 unchanged)
+The cure for section 44, in 1.0.0. `leak` is 0 when 3 of the 5 roof rays hit cloth (`mat_fabric_items`, `mat_fabric`, `mat_player_only`; ends below 2), and in the open when there is cloth above one of 16 points 3 m and 6 m around the camera. `mi_set leak` and `mi_force` keep their word.
+- **Tents: as in the game.** Start / new / start / 1.0.0 without the cure / start / new / start, 13 h, median of the picture against the start pictures:
+
+| tent | new | without the cure |
+|---|---|---|
+| nomad camp, patchwork (t024) | **x1.00 / x1.00** | x0.31 |
+| nomad camp, second one (t026) | **x1.00 / x1.01** | x0.63 |
+| nomad camp, closed red one (t010) | **x1.00 / x1.00** | x0.79 |
+| bandit camp, map area "vrchlicko" (k015) | **x1.00 / x1.00** | x0.84 |
+| tents at Malesov (k090) | **x1.00 / x1.00** | x0.94 |
+| bath tent at Certovka (k006), four sides | **x1.00** on all | x0.98 to x1.12 |
+| bandit camp near Bohounovice (k037) | **x1.00 / x1.00** | x1.05 |
+
+- **Attics keep the limit**: `k053` x0.84 and `k048` x0.75, the same with and without the cure to the last digit.
+- **The roof alone is not enough: a jump at the entrance.** Walking into the patchwork tent at 1.4 m/s, picture against the same walk with the game's value: x0.97 outside, then **x0.50 for about three seconds** (the poll every 2 s and the fade of 3 s), then x1.00. Therefore the points around: with them
+  x0.97-1.01 on the whole way in and out, also at a run (4 m/s, from 20 m away), at the red tent and at Certovka as well (single half seconds x0.83-1.17 at the second tent, with the value at 0 the whole time: cloth and leaves move).
+- It costs nothing in the open, the limit changes next to nothing there (sections 39, 44), so nobody sees it switch: market of Kuttenberg, past the canvas roof and away: x0.95-1.05, off 6 m before the roof, on again 5 s behind it, one change each way.
+- **All 218 places of night 15**: tents 9 of 9 without the limit, **rooms 79 of 79 with it**, none taken for a tent. (In the first run it was 78: `k089`, its door open, 13 of 13 up and 10 of 12 to the sides, cloth in front of the house, was caught by the points around. Since then they do not count under a full roof, 12 of 13 up;
+  the four rooms in question and Certovka again with the final script, 09:24-09:26.) In the open the limit rests at 6 of 100 places, under open roofs at 9 of 29.
+- Three rooms with an open door read "under" today (`k089`, `k116`, `k135`, 10 of 12 to the sides; "inside" in section 24): only the contact shadow depends on it.
+- Cost on the processor: the whole look 0.09 ms, the 16 points 0.04 ms, once every two seconds. No shader work changes.

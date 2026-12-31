@@ -13,14 +13,15 @@ System = { LogAlways = function(s) LOG[#LOG + 1] = s end, AddCCommand = function
   SetCVar = function(n, v) SETS = SETS + 1 CV[n] = v end, GetEntitiesByClass = function() return LIGHTS end, GetViewCameraPos = function() N = 0 return { x = 1, y = 2, z = 3 } end }
 Script = { SetTimer = function(ms, f) TIMERS[#TIMERS + 1] = f return #TIMERS end, KillTimer = function() error("no KillTimer") end }
 UIAction = { RegisterEventSystemListener = function(t, s, e, f) LISTENER = function() t[f](t) end end }
-function gameplay(inside)
-  INSIDE = inside
+function gameplay(inside, stuff)
+  INSIDE, STUFF = inside, stuff
   player = { id = 1, GetPos = function() return { x = 1, y = 2, z = 1 } end, GetWorldPos = function() return { x = 1, y = 2, z = 1 } end }
   LISTENER()
 end
 ent_static, g_HitTable = 1, {}
+System.GetSurfaceTypeNameById = function(i) return i end
 XGenAIModule = { IsPointInAreaWithLabel = function() return false end }
-Physics = { RayWorldIntersection = function() return INSIDE and 1 or 0 end }
+Physics = { RayWorldIntersection = function(_, _, _, _, _, _, hits) hits[1] = { surface = STUFF or "mat_wood" } return INSIDE and 1 or 0 end }
 function run(c, line) loadstring((CMD[c]:gsub("%%%%line", '"' .. (line or "") .. '"')))() end
 '''
 bad = 0
@@ -87,6 +88,36 @@ for line in ('abc', '1.4', 'room', 'room x', ''):
 check('usage names every dial', all(said(G, 'usage: mi_set %s' % d) for d in ('room', 'window', 'face', 'shadow', 'leak')))
 G.run('mi_status')
 check('the lines light.ahk reads', said(G, '[MoodyLight] status: on, force auto') > 0 and said(G, '[MoodyLight] inside at ') > 0)
+logs += list(G.LOG.values())
+G, v = new()
+TENT = IN[:4] + (0,)
+G.gameplay(True, 'mat_fabric_items')
+check('a tent: the leak limit rests, the rest as in a room', v() == TENT, v())
+check('  the line light.ahk reads, and it says tent', said(G, '[MoodyLight] inside at ') == 1 and said(G, 'tent,') == 1)
+G.run('mi_status')
+check('  mi_status says it too', said(G, 'leak 1 not in tents: now 0') == 1 and said(G, 'inside, tent: up 13/13') == 1)
+G.run('mi_set', 'leak 1')
+check('  mi_set leak keeps its word in a tent', v() == IN, v())
+G.run('mi_set', 'leak 0.5')
+check('  also with half of it', v() == IN[:4] + (0.5,), v())
+G.run('mi_off')
+check('  off: the game', v() == GAME, v())
+logs += list(G.LOG.values())
+G, v = new()
+G.gameplay(True, 'mat_fabric_items')
+G.run('mi_force', 'in')
+G.MoodyLight.Check(True)
+check('mi_force in: a room, whatever the roof is made of', v() == IN, v())
+G.run('mi_force', 'auto')
+G.MoodyLight.Check(True)
+check('  auto: a tent again', v() == TENT, v())
+G.gameplay(True)
+check('a load from a tent into a room', v() == IN, v())
+G.gameplay(True, 'mat_fabric_items')
+check('  and back', v() == TENT, v())
+G.run('mi_off')
+G.run('mi_on')
+check('  off and on in a tent', v() == TENT, v())
 logs += list(G.LOG.values())
 G, v = new(room='1.5')
 G.gameplay(True)
