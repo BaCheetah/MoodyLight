@@ -8,12 +8,14 @@
 --   leak    e_svoTI_Troposphere_Layer1_Rand: a value the game leaves at 0 and does not use; our shader reads it: 1 = daylight
 --           no longer leaks through thin walls into corners, 0 = as the game. The sky part of the pak has no switch.
 --           Under a roof of cloth it is 0: tent cloth is bright and near as well, the limit took its honest light (44, 45)
+--   sky,sun e_svoTI_IndoorSkyMultiplier / SunMultiplier, OUTSIDE only: the game takes some yards and lanes for a room and turns
+--           the daylight in the bounce down to a fifth there (section 41). Ours is 1 = no cut, inside rooms the game's value
 -- Inside = a closed room around the CAMERA (quest scenes park the player elsewhere): 13 rays up and 12 to the sides against
 -- static objects, or the area label "interior" with a roof above. 79 of 79 rooms, 0 of 100 open places (sections 24, 28, 29;
 -- tests/test_switch.py). Polled every POLL_MS; only while the state changes a short fade runs (FADE_MS in steps of STEP_MS).
 -- A roof without walls = "under": logged for the marker in tools/light.ahk, the light treats it as outside.
 -- Nothing is saved, no quality cvar is touched, a dial another mod has set is left alone.
--- Console: mi_status, mi_why, mi_on, mi_off, mi_set room|window|face|shadow|leak <value>, mi_force in|out|auto. Log tag [MoodyLight].
+-- Console: mi_status, mi_why, mi_on, mi_off, mi_set room|window|face|shadow|leak|sky|sun <value>, mi_force in|out|auto. Log tag [MoodyLight].
 
 MoodyLight = MoodyLight or {}
 local M = MoodyLight
@@ -26,11 +28,13 @@ local DIALS = {
 	{ id = "face", cvar = "r_3PLAverageIlluminanceAttenuationMin", game = 0.0015, value = 0.01, low = 0, high = 0.1 },
 	{ id = "shadow", cvar = "e_svoTI_SSAOAmount", game = 1, value = 0.8, low = 0.3, high = 1, rel = true, inside = true },
 	{ id = "leak", cvar = "e_svoTI_Troposphere_Layer1_Rand", game = 0, value = 1, low = 0, high = 1, tent = true },
+	{ id = "sky", cvar = "e_svoTI_IndoorSkyMultiplier", game = 0.2, value = 1, low = 0, high = 1, outside = true },
+	{ id = "sun", cvar = "e_svoTI_IndoorSunMultiplier", game = 0.3, value = 1, low = 0, high = 1, outside = true },
 }
 local WINDOW_RADIUS = 60
 
 M.dial = M.dial or {}           -- per id: value (ours), base (the game's), forced (mi_set took it over), said (told once)
-M.w = M.w or 0                  -- 0 = outside, 1 = inside (contact shadow only)
+M.w = M.w or 0                  -- 0 = outside, 1 = inside
 M.t = M.t or 0                  -- 1 = under a roof of cloth (leak only)
 M.force = M.force or "auto"
 if M.on == nil then M.on = true end
@@ -106,6 +110,7 @@ end
 local function weight(d)
 	if not M.on then return 0 end
 	if d.inside then return M.w end
+	if d.outside then return 1 - M.w end
 	if d.tent and not state(d).forced then return 1 - M.t end
 	return 1
 end
@@ -204,7 +209,7 @@ end
 -- the dials that ask where we are: w = how far inside, t = how far in a tent
 function M.Write(w, t)
 	M.w, M.t = w, t
-	for _, d in ipairs(DIALS) do if d.inside or d.tent then write(d, weight(d)) end end
+	for _, d in ipairs(DIALS) do if d.inside or d.outside or d.tent then write(d, weight(d)) end end
 end
 
 -- Timers are never killed: ids start again at 1 when a save is loaded, an old id may be another mod's new timer. A timer of
@@ -310,11 +315,23 @@ function M.Why()
 	log("  camera %.1f %.1f %.1f, player %.1f %.1f %.1f", s.eye.x, s.eye.y, s.eye.z, p.x, p.y, p.z)
 end
 
+-- Is our engine pak the one the game reads? The shader source of the pak that wins can be read from here, only ours holds the
+-- word MlLeak. nil = the game did not give the file.
+function M.Pak()
+	local ok, s = pcall(System.LoadTextFile, "Shaders/HWScripts/CryFX/Total_Illumination.cfx")
+	if not ok or type(s) ~= "string" or s == "" then return nil end
+	return s:find("MlLeak", 1, true) ~= nil
+end
+
 function M.Status()
 	log("status: %s, force %s, weight %.2f", M.on and "on" or "off", M.force, M.w)
+	if M.Pak() == false then
+		log("  HALF ON: the game does not read MoodyLight.pak.")
+		log("  Data\\pak.cfg needs the line engine\\MoodyLight.pak")
+	end
 	for _, d in ipairs(DIALS) do
 		local s = state(d)
-		log("  %s %s%g%s: now %s, game %s", d.id, d.rel and "x" or "", s.value, d.inside and " inside" or d.tent and " not in tents" or "", tostring(get(d.cvar)), tostring(s.base))
+		log("  %s %s%g%s: now %s, game %s", d.id, d.rel and "x" or "", s.value, d.inside and " inside" or d.outside and " outside" or d.tent and " not in tents" or "", tostring(get(d.cvar)), tostring(s.base))
 	end
 	M.Why()
 end
@@ -337,7 +354,7 @@ if not M.registered then
 	System.AddCCommand("mi_why", "MoodyLight.Why()", "MoodyLight: inside or not, and why")
 	System.AddCCommand("mi_on", "MoodyLight.On()", "MoodyLight: more light in dark rooms")
 	System.AddCCommand("mi_off", "MoodyLight.Off()", "MoodyLight: as the game")
-	System.AddCCommand("mi_set", "MoodyLight.Set('%line')", "MoodyLight: room|window|face|shadow|leak <value>")
+	System.AddCCommand("mi_set", "MoodyLight.Set('%line')", "MoodyLight: room|window|face|shadow|leak|sky|sun <value>")
 	System.AddCCommand("mi_force", "MoodyLight.Force('%line')", "MoodyLight: in | out | auto")
 	-- before the level loads, so every window light is loaded with it
 	if M.on then for _, d in ipairs(DIALS) do if d.early then write(d, 1) end end end

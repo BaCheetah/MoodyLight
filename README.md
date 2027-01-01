@@ -27,8 +27,17 @@ Windows give more daylight and it carries further into the room. Wood, plaster a
 <p align="center"><img src="docs/img/light_room.jpg" alt="Dark rooms you can read"></p>
 <p align="center"><sub>A hall in Kuttenberg, the same hour of the day. HDR.</sub></p>
 
+### Faces you can read
+Whoever you talk to in a dark room no longer disappears into it. More daylight reaches them, and the light the game keeps for people no longer goes out completely. **Nobody glows.**
+
+<p align="center"><img src="docs/img/light_face.jpg" alt="Faces you can read"></p>
+<p align="center"><sub>The bailiff of Miskovice beside a small window. HDR.</sub></p>
+
 ### Look up, and the sky stays
 Look up into a cloudy sky and the game turns the whole picture down. **Now it stays much calmer.** Everything at eye level looks as before.
+
+### A lane that stays bright
+In a few places the game takes the open air for a room and cuts the daylight there. The lane beside the church in Kuttenberg went nearly black in a storm, two steps away from a bright street. **Not any more.**
 
 <details>
 <summary><b>2 more pictures in real HDR. Pictured with the game's own colours, brightened for the page.</b></summary>
@@ -46,11 +55,10 @@ Look up into a cloudy sky and the game turns the whole picture down. **Now it st
 > [!WARNING]
 > - **Manual install, about three minutes.** The mod has two halves: an engine file, which Vortex and the in-game mod list cannot load, and a small script mod. You copy both at once and add one line to `pak.cfg`, and one to `mod_order.txt` if you have that file.
 > - **One mod per engine file.** Does not work together with mods that replace the shaders `Total_Illumination.cfx` or `HDRPostProcess.cfx`.
-> - **Other light mods:** if a mod such as *Enhanced Global Illumination* already sets one of the same light values, MoodyLight leaves that value to it. You then get a mix that nobody has tested.
+> - **Other light mods:** if a mod such as *Enhanced Global Illumination* already sets one of the same light values, MoodyLight leaves that value to it. Tested with *Enhanced Global Illumination* 1.3.3: both run side by side when it stands above `moodylight` in the load order.
 > - **The sky part has no switch.** `mi_off` gives you the game's own light back while you play, but the calmer sky stays until you take the engine file out.
-> - **Light that jumps between bright and dark indoors?** Look for the mod *Enable Async Compute*. With it the bounced light can drop out for a moment while the graphics card is busy. In our test the jumps were gone with its setting off (`e_svoTI_AsyncCompute 0` in the console), so better leave that mod out.
+> - **Light that jumps between bright and dark indoors?** Look for the mod *Enable Async Compute*. With it the bounced light can drop out for a moment while the graphics card is busy. In our test the jumps were gone with its setting off (`e_svoTI_AsyncCompute 0` in the console), so better leave that mod out. *ERVWHDO* has the same switch in its menu, off unless you turn it on.
 > - **Tuned on an HDR OLED together with MoodyLUT.** It works without MoodyLUT. It has not been tested on SDR.
-> - **A yard gets darker after two steps?** The game does that with and without this mod: in a few places it takes the open air for a room.
 
 Works with MoodyRain, MoodyClouds, MoodyWeather and MoodyLUT, and with regular `Mods` folder mods.
 
@@ -102,6 +110,8 @@ Optional. Open it with `~`.
 | `mi_set face <0-0.1>` | light on people in the dark: 0.0015 is the game, 0.01 is MoodyLight |
 | `mi_set shadow <0.3-1>` | strength of contact shadows inside rooms: 1 is the game, 0.8 is MoodyLight |
 | `mi_set leak <0\|1>` | daylight through walls: 0 as in the game, 1 stopped |
+| `mi_set sky <0-1>` | skylight in lanes the game takes for a room: 0.2 is the game, 1 is MoodyLight |
+| `mi_set sun <0-1>` | bounced sun there: 0.3 is the game, 1 is MoodyLight |
 
 These switches last until you quit the game. The mod logs to `kcd.log` with the tag `[MoodyLight]`.
 
@@ -119,13 +129,18 @@ These switches last until you quit the game. The mod logs to `kcd.log` with the 
 - People in dark rooms get a trace more of the light the game already has for them. No glowing faces.
 - What is a room is decided by rays around the camera, checked at 79 rooms and 100 places in the open.
 
+**Lanes and yards**
+- Where the game takes the open air for a room, it cuts the bounced skylight to a fifth and the bounced sun to a third. In the open that cut is gone.
+- Checked at 132 open places on all maps, by day in a storm: the church lane in Kuttenberg gets five to eight times its light back, no place gets darker.
+- Rooms keep the light they had.
+
 **The sky**
 - The game measures how bright the picture is and takes the sky for a dark surface. The more sky it sees, the more it turns everything down.
 - Under a grey deck, looking from the roofs up into the sky used to take a third of its brightness. Now it is less than a tenth.
 - As long as no more than half of the picture is sky, nothing changes.
 
 **Under the hood**
-- Two shaders in one engine file, and a small script that sets four light values of the game.
+- Two shaders in one engine file, and a small script that sets six light values of the game.
 - A value another mod has already set is left alone.
 - No `-devmode`, no helper mods, no graphics or quality settings touched.
 
@@ -138,7 +153,7 @@ Time per rendered frame, clear sky at 13 h, four starts of the game in turns, tw
 | A dark attic | 10.2 ms | **10.2 ms** |
 | An empty country road | 11.7 ms | **11.9 ms** |
 
-Inside there is no difference to measure. On the road the two starts with the mod lie 0.3 ms apart, so take the 0.2 ms as "very little". Numbers from your GPU are welcome.
+Inside there is no difference to measure. On the road the two starts with the mod lie 0.3 ms apart, so take the 0.2 ms as "very little". Version 1.1.0, measured again: no difference in the attic, 0.1 ms on the road. Numbers from your GPU are welcome.
 
 ## The Moody family
 

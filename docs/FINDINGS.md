@@ -651,6 +651,22 @@ The cure for section 44, in 1.0.0. `leak` is 0 when 3 of the 5 roof rays hit clo
 - Three rooms with an open door read "under" today (`k089`, `k116`, `k135`, 10 of 12 to the sides; "inside" in section 24): only the contact shadow depends on it.
 - Cost on the processor: the whole look 0.09 ms, the 16 points 0.04 ms, once every two seconds. No shader work changes.
 
+## 46. 1.1.0 built and put into the game for the user's own play (2026-12-31)
+- `notes/yard_light/yard_light_1.1.patch` applied to 1.0.0, script identical to the one of the yard tour (night 22). Against the zip of 1.0.0 only the script, the manifest and the changelog differ, the engine pak is the same (`798474e6`). `test_dial.py`, `test_switch.py`, lint: ok.
+- The user judges it while playing, not in the tour. **Not covered by section 43**: the yard fix was measured only around Kuttenberg, at 13 h, mostly in a storm. Open: other towns and castle yards, the Trosky map, dusk and night, and narrow gaps between houses where our own test may change sides while walking (each change fades for 3 s).
+- Every change of side is logged with its place (`[MoodyLight] inside at` / `outside at`), so the log of a play session shows where it flips often. `mi_set sky 0.2` = the game's cut, `mi_set sky 1` = 1.1.
+- Before a release: frame time, a sentence about yards on the page.
+
+## 47. Together with "Enhanced Global Illumination": it has to load first (2026-12-31, player question; both scripts in LuaJIT against a fake game, not run in the game)
+- **The order is the one of `mod_order.txt`**, for the scripts and for `OnGameplayStarted` (kcd.log of today: MoodyWeather, MoodyLUT, IndoorRainFix, MoodyLight both times, as in the file, not by name). Without the file the game loads by name (MoodyLUT FINDINGS section 32), so `enhancedgi` comes before `moodylight` by itself. It has no engine pak: the line in `pak.cfg` plays no part.
+- In common: `e_svoTI_PropagationBooster` (our `room`, its profiles 1.3-1.5); in 1.1.0 also `e_svoTI_IndoorSunMultiplier` (our `sun`, its default profile 0.45). `e_svoTI_SSAOAmount` and `e_svoTI_IndoorSkyMultiplier` are in its reset table only.
+- **EGI first, save loaded by day: clean.** We find 1.5 (and 0.45), leave them alone, say so in the log; window, face, shadow, leak (and `sky`) work as always. At 21:00 it goes back to the game's values, then `room` is 1 and not our 1.2.
+- **MoodyLight first: each spoils the other.** We find the game's 1 and take the dial; EGI writes 1.5 over it, the next save load makes it 1.2 while EGI believes in 1.5. Worse, EGI builds its profile from every value that differs from its table at that moment, so it learns ours: contact shadow 0.8 (loaded in a room), with 1.1.0 `IndoorSkyMultiplier` 1 (loaded outside), and sets them again every morning, wherever the player stands.
+- EGI first but the first load at night (21:00-5:10, it rests then): we take `room` (1.1.0 also `sun`), 1.5 from the morning on, 1.2 after the next load by day. Harmless, only not what either wants.
+- At its morning switch EGI resets the contact shadow and `sky` to the game's values; ours come back at the next change of side.
+- **Cause on our side**: `ours()` compares only the value found first (`base`) with the game's, not the present one. Looking at the present value (neither the game's nor our last one = somebody else's) would make the order matter less; not built.
+- Check script: `notes/egi_order/egi_order.py` (local, needs the EGI zip).
+
 ## 48. A hut whose light jumps while you stand still: `e_svoTI_AsyncCompute` 1, set by another mod ✅ (2027-01-01, 01:56-02:14, the user's two recordings and three F10 shots; with the switch at 0 it is gone)
 Log hut of the charcoal burners' camp near Vrchlicko, camera 2171.93 251.44 54.65, 15 h, no rain, MoodyLight 1.1.0 (pak `798474e6`), our test "inside" the whole time (13/13 up, 12/12 to the sides, label yes), no change of side in the log.
 - **What happens**: the picture falls to a fifth and comes back. Playing (88-90 fps): median 0.083 -> 0.017 nits, five times in 24 s, each 0.70-0.75 s long. Paused: 0.090 -> 0.012, with steps between (0.069, 0.039, 0.034). F10: 0.08 / 0.02 / 0.02.
@@ -665,7 +681,7 @@ Log hut of the charcoal burners' camp near Vrchlicko, camera 2171.93 251.44 54.6
 - **Load on the graphics card sets it off** (02:10-02:11, the user's idea: "it flickers when you run commands"). Game paused in the hut, in the background, brightness of the log wall through OBS five times a second, nine blocks of 8 s in mixed order
   (SDR picture under the menu, code values): nothing running 5.97-5.98 (3 of 3 blocks still), six busy processor jobs 5.97-5.98 once the light had settled (3 of 3 still), **six video decoders on the graphics card 4.98-5.73 (3 of 3 blocks)**, about one second after
   they start and back to 5.97 about 3 s after they end. So it needs another job on the card, not the processor. In play the game in front at full speed is probably load enough (not measured).
-- The log of the session has ten `WaitForFence(CPU) TIMED OUT` lines; the one of 02:02:16 waited for the second of its three counters, one step behind. A hint at the same thing, not looked into.
+- The log of the session has ten `WaitForFence(CPU) TIMED OUT` lines; the one of 02:02:16 waited for the second of its three counters, one step behind. ~~A hint at the same thing~~ No: seven such lines came in the next session too (2027-01-01 02:53-04:02), with that mod off and calm light.
 - **With `e_svoTI_AsyncCompute` 0 it is gone** (02:13-02:14, typed into the console in the running game, which takes it live and without -devmode; the same nine blocks, same place, paused, in the background): all nine still, 5.97-5.98, the three with the video decoders too. With 1 those three had gone down to 4.98.
 - **While playing it stays calm too** (user, 2027-01-01, about 02:55, same hut, the mod switched off in Vortex and the game started again: no line of it in the log any more).
 - **Open**: whether MoodyLight makes the jumps stronger at 1 (`mi_off`); what 0 costs in frame time. The switch is back at 1 after a restart as long as that mod is installed.
@@ -682,3 +698,87 @@ House next to the hut of section 48 (`house_1s_2r_b1`, our test "inside" at 2182
 - **The size is the game's usual one**: a torch in a cave had x2.4-3.4 (MoodyBot FINDINGS 45). It shows here because the wall is dark and the light fills a quarter of the picture.
 - Not the cause by what they change: ParticlesPlus (through the user's local merge) gives the candle flame other numbers and a little smoke of 1-3 cm, not the light. MoodyLight has no dial on lamps.
 - **Left as it is** (user: an odd camera angle). To test if it comes up again: `r_EnableLightStyleAnimationWH` 0 at this place, then back to 1. If the flicker stops, it is the lamp's flicker style. If not: the flame, or the haze itself (the help text of `r_VolumetricFogMinimumLightBulbSize` warns that small lights flicker in the volumetric fog).
+
+## 50. Together with ERVWHDO ("ENHANCED Realistic Visual and Weather HD Overhaul", Nexus 3299): nothing breaks, the order does not matter, the look is untested (2027-01-01, player question; its script 3.0.6 and ours in LuaJIT against a fake game, not run in the game)
+- **What was read**: 3.0.6 in full (a local copy). Of the current 3.5.3 only the file list and the changelog on Nexus (custom LUTs, rainbows, save fixes): the same two paks under `Mods\`, no engine pak and no shader. So no file of ours is replaced, and `pak.cfg` plays no part.
+- **In common with 1.0.0: two values.**
+  - `e_svoTI_PropagationBooster` (our `room`): it writes 1.0 to 1.4 by weather at every load and over 30 s at every change of weather. It loads first: we find its value and leave it alone, or take the dial when its weather stands at 1.0 (1.2 then, again after every load). We load first: it writes over ours.
+    In both orders its next change of weather takes the value back. It never learns our values (Enhanced GI does, section 47), so the order does not matter.
+  - `e_svoTI_SSAOAmount` (our `shadow`): only with its menu switch for shadow contrast (off by default, 1.545). At the next door we write 0.8 inside and 1 outside over it, so that switch does nothing until the next load.
+- **With 1.1.0 a third**: it sets `e_svoTI_IndoorSunMultiplier` to 0.6 when its script starts, before we read it in either order: `sun` is left alone, `sky` works.
+- `window`, `face` and `leak` work as always.
+- **`leak` and its fog**: it switches `e_svoTI_Troposphere_Active` to 1 on clear days, and the shader source reads our borrowed value (`Layer1_Rand`) in that fog. The two passes of the fog (`computeinjectatmosphere`, `renderatmosphereps`) are markers of 16 bytes in the game's own shader cache, and no pass there is compiled with the
+  flag for it (`_RT_SAMPLE2`). Our pak holds the same 23 combinations as the game. So nothing should happen, with our pak or without.
+- **Open, and the real question: the picture.** It feeds up to four times as much light into the bounce (`e_svoTI_InjectionMultiplier` 1 to 4, narrower cones). Our limit of 0.010 (section 39) is set for the game's 1: honest light from nearby may reach it now and be cut. Windows x2 come on top, so bright
+  rooms may get too bright. It also sets `r_DeferredShading3PL` from 3 to 1, which our `face` sits on.
+- It has a switch for `e_svoTI_AsyncCompute` in its menu (off by default): with it on, the jumps of section 48 can come.
+- It needs -devmode and a database mod for its menu, and it runs the weather and the colours itself: MoodyWeather and MoodyLUT next to it do the same job twice.
+- Check script: `notes/erv_order/erv_order.py` (local, needs its `ervwhdo.lua`). In the game: MoodyBot night 23, block L.
+
+## 51. The face for the player page: x1.5 in a dark room, hardly anything beside a fire (2027-01-01, 06:59-07:15, MoodyBot night 23 block V, 1.1.0, pak 798474e6, `e_svoTI_AsyncCompute` 0)
+The reeve beside the small window (house of the sick smith, Miskovice), camera 1541.19 1939.98 145.95, yaw 23, pitch -12.2, 13 h, clear, time at a tenth, MoodyLUT off, 16 s after every switch, the values read back each time. `experiments/light_release.py pairs`, boxes measured with `experiments/face_nits.py`.
+- **Fire on the hearth out (five pairs at 13.65 h): cheek 0.27-0.30 -> 0.43-0.45 nits (x1.5), wall 0.13-0.15 -> 0.21 (x1.4-1.6), coat 0.012 -> 0.021 (x1.7).** The same in every pair (in one the head was turned away).
+- Fire burning (four pairs, save just loaded): cheek x1.2-1.35, wall x1.2-1.4. The warm light of the fire covers our part, so such a room is no place for a picture.
+- **The state of a room's fire depends on the hours that passed in the game**: right after the load it burns at 13 h, after a jump to 9 h and 25 s at 60x it is out and stays out. The lamp on the table burned on all seven days tried (13 h). Look around the room before a picture is taken.
+- With MoodyLUT on top, fire burning: cheek 0.114 -> 0.206 (x1.8), wall 0.053 -> 0.085.
+- Taken for the page: pair 2, `pages/hdr_src/light_face_off.avif` / `_on.avif` in MoodySuite (same pose, eyes open), view gamma 2.3.
+
+## 52. Where our inside / outside test flips in play, nobody sees it (2027-01-01, 09:33-09:52, MoodyBot night 23 block L, 1.1.0, async compute 0)
+The four places of the user's ten logs (203 changes of side) where it changes within seconds: camera at both ends of each, 13 h, clear and in a storm with rain, the state forced out / in / out / in / out (`mi_force`), 8 s each.
+- **Middle of the picture "in" against "out": x0.97 to x1.11**, most of them x1.00-1.05; the lit parts x0.96-1.08. Only pixels below 0.05 nits move more (x1.1-1.8). With the fade of 3 s that is not visible. One pair (3220.6 843.5, clear) scatters x0.85-1.11, and so do its own start pictures (people, clouds).
+- Strongest: 3209.6 687.0 in the rain, x1.10 (0.40 -> 0.43 nits).
+- **No more patience at thresholds needed**, nothing changed in the script. The flips that matter would be those in a yard the game cuts (section 43, 54), and none of the four is one.
+
+## 53. Together with ERVWHDO, its light values written by hand: fits, our part is then mostly the leaks (2027-01-01, 09:00-10:40, same night; answers the open question of section 50)
+Its zip 3.5.3 was read (the three Lua files, nothing installed): the same light values as in 3.0.6. Clear day: bounce 1.4, injection 4, cones 4, low-spec mode 2, specular 0.1, indoor sun 0.6, `r_DeferredShading3PL` 1, contact shadow 2.5 / 5, contrast 0.51; storm 1.0 / 1 / 8 for the first three.
+`experiments/cvar_scout.py`, 13 h, every step between two start pictures. Median of the picture in nits:
+
+| place | game | game + our mod | ERVWHDO | ERVWHDO + our mod | the same, `leak` 0 |
+|---|---|---|---|---|---|
+| tavern corner, Miskovice | 0.006 | 0.014 | **0.072** | 0.098 | 0.148 |
+| alcove `k115` | 0.016 | 0.033 | **0.085** | 0.079 | 0.097 |
+| log hut `k031` | 0.065 | 0.143 | **1.17** | 1.32 | 2.06 |
+| hall in Kuttenberg | 0.09 | 0.16 | **0.24** | 0.39 | 0.61 |
+
+- **Its values alone make dark rooms 3 to 18 times as bright as the game does.** So with it there are hardly dark rooms left to help.
+- (a) **The limit does cut honest light there**: the hall keeps 64 % of what it has without it (80 % on the game's values, by the same measure). It is a fixed amount, and the bounce is four times as strong. The room is still brighter than with ERVWHDO alone in three of four places, in the alcove x0.98. Leaks are four times as
+  strong too and go: the alcove's white wall x0.23.
+- (b) Windows x2 do not burn out: brightest hundredth of the hall 12.1 -> 14.4 nits.
+- (c) Church lane in its storm, 1.1.0: x5.6 as on the game's values (x9.9), 1.5 m further on, in the open, x0.99. The lane comes up to the street beside it, not above.
+- (d) `face` at `r_DeferredShading3PL` 1: the reeve turned and moved in this run, no number for his cheek that can be trusted.
+- **Its fog switch makes rooms brighter, with and without us**: `e_svoTI_Troposphere_Active` 1, which it sets on clear days, gives x1.53 in the alcove on the game's own values with `mi_off`. Section 50 expected nothing. **Our borrowed value plays no part in it**: with it at 0 / 0.2 / 1 the fog gives x1.53 / x1.51 / x1.50.
+  In the hall the dark parts go down (x0.64-0.77) and the lit ones up (x1.12). **Without our engine pak and our script (both out, game started anew) the alcove gives the same x1.53**, with the value at 1 as well: it is the switch of the game.
+- **For a player who asks**: they work together, in any order, nothing to change. If rooms get too bright: `mi_set window 1` and `mi_set room 1`, the leak limit then still earns its place. If they look for more light in halls: `mi_set leak 0`, and the white patches come back.
+- Idea, not built: the limit times `e_svoTI_InjectionMultiplier`, so it stays as strict as on the game's values.
+
+## 54. Yards on all maps: the cut in the open is one street in Kuttenberg, 1.1 cures it and harms nothing (2027-01-01, 09:52-11:16, same night)
+Closes what section 46 left open. Places found with rays, not by hand (`experiments/yard_find.py`: around every named place of a map a grid of 7 m, kept where at most 2 of 13 rays up and at least 9 of 12 to the sides hit, the closest walls first). `yard_scan.py` as in section 43, storm without rain, 13 h.
+
+| map | places | median | x0.94-1.11 | above |
+|---|---|---|---|---|
+| Kuttenberg map: villages, castles, camps, mines | 59 | x1.00 | 57 | Danemark x1.94, Opatovice x1.24 |
+| Kuttenberg, town centre (63 m around its middle) | 14 | x1.01 | 11 | **3078.6 694.1 x7.8, 3078.6 708.1 x5.6**, 3134.6 582.1 x1.3 |
+| Trosky map | 29 | x1.00 | 29 | - |
+| Monastery (three parts) | 30 | x1.00 | 30 | - |
+
+- **The two real ones are the church lane and its gate of sections 41 and 43 again** (3072-3079 / 694-708, some 15 m of street). Danemark is a camera in the water, the one at x1.3 has a soldier walking into the second picture (seen in the pictures). Opatovice (1881 2963) is small and not looked into.
+- **Nowhere darker, no room among them**: our test says "outside" at all 132.
+- The lane at other hours, same storm: **dusk (20.3 h) x3.9-5.8**, at 0.01 -> 0.06 nits; midnight: black with and without (below 0.002 nits).
+- So the fix of 1.1.0 is worth one busy street by day and at dusk. On the page "a few yards and lanes" is right, "many" would not be.
+
+## 55. Together with Enhanced Global Illumination in the real game: as read from the scripts (2027-01-01, 11:25-11:32, same night; its zip 1.3.3, a fresh start and a load each, out again afterwards)
+Confirms section 47. Values read back by day (13 h, its profile "balanced": bounce 1.5, injection 3, indoor sun 0.45, cones 4, specular 0.5):
+
+| | EGI first in `mod_order.txt` | MoodyLight first |
+|---|---|---|
+| after the load | bounce 1.5, sun 0.45, both "another mod sets it, left alone" in the log | bounce 1.5, sun 0.45 |
+| in a room | shadow 0.8, sky 0.2, leak 1, window x2, face 0.01: all ours work, EGI's stay | the same, but sun 0.3 instead of 0.45 |
+| in the church lane | sky 1, sun 0.45 | sky 1, sun 1 |
+
+- In the right order nothing is lost on either side. In the wrong one only the indoor sun is ours instead of its own after the first load (bounce follows at the next one, section 47). The pictures agree within 4 % in the hall and 7 % in the lane (0.34 / 0.33 and 21.4 / 22.8 nits).
+- No error in the log in either order. **The advice stays: EGI above MoodyLight in the load order.** The cure in our script (look at the present value, not at the first one) would buy little: not worth a change on its own.
+
+## 56. 1.1.0 before its release: ready, apart from the user's own impression (2027-01-01, MoodyBot night 23 block L)
+- Flips at thresholds: invisible (52). Yards on all maps: 132 places, cured where the game cuts, darker nowhere (54). With Enhanced GI and ERVWHDO: fits (53, 55).
+- **Frame time**: attic 0.00 ms (noise 0.04), empty road +0.12 ms (noise 0.09); the numbers of the page (1.0.0: 0.03 / 0.23) still hold. Table in MoodySuite `docs/COST.md`.
+- **The user played with it from 2026-12-31 15:34 to 2027-01-01 04:02, about nine hours: nothing odd noticed.** 220 changes of side in the logs, no error. Page: the question about yards that get darker is out, the lane and the two new dials are in.

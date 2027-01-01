@@ -31,18 +31,18 @@ GOOD TO KNOW
   - One mod per engine file. Does not work together with mods that replace the shaders
     Total_Illumination.cfx or HDRPostProcess.cfx.
   - Other light mods: if a mod such as Enhanced Global Illumination already sets one of the
-    same light values, MoodyLight leaves that value to it. You then get a mix that nobody
-    has tested.
+    same light values, MoodyLight leaves that value to it. Tested with Enhanced Global
+    Illumination 1.3.3: both run side by side when it stands above moodylight in the load
+    order.
   - The sky part has no switch. mi_off gives you the game's own light back while you play,
     but the calmer sky stays until you take the engine file out.
   - Light that jumps between bright and dark indoors? Look for the mod Enable Async Compute.
     With it the bounced light can drop out for a moment while the graphics card is busy. In
     our test the jumps were gone with its setting off (e_svoTI_AsyncCompute 0 in the
-    console), so better leave that mod out.
+    console), so better leave that mod out. ERVWHDO has the same switch in its menu, off
+    unless you turn it on.
   - Tuned on an HDR OLED together with MoodyLUT. It works without MoodyLUT. It has not been
     tested on SDR.
-  - A yard gets darker after two steps? The game does that with and without this mod: in a
-    few places it takes the open air for a room.
   - Works with MoodyRain, MoodyClouds, MoodyWeather and MoodyLUT, and with regular Mods
     folder mods.
 
@@ -74,6 +74,9 @@ CONSOLE (optional, open it with ~)
   mi_set shadow <0.3-1>  strength of contact shadows inside rooms: 1 is the game, 0.8 is
                          MoodyLight
   mi_set leak <0|1>      daylight through walls: 0 as in the game, 1 stopped
+  mi_set sky <0-1>       skylight in lanes the game takes for a room: 0.2 is the game, 1 is
+                         MoodyLight
+  mi_set sun <0-1>       bounced sun there: 0.3 is the game, 1 is MoodyLight
   These switches last until you quit the game. The mod logs to kcd.log with the tag
   [MoodyLight].
 

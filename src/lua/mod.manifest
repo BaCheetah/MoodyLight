@@ -5,7 +5,7 @@
     <modid>moodylight</modid>
     <description>Light for dark rooms: corners you can read without losing the mood, no daylight through walls, a sky that no longer turns the picture down when you look up. Needs the engine pak Engine/MoodyLight.pak from the same zip and its line in Data/pak.cfg.</description>
     <author>BaCheetah</author>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <created_on>2026-12-26</created_on>
   </info>
 </kcd_mod>
