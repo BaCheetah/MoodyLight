@@ -48,6 +48,7 @@ Look up into a cloudy sky and the game turns the whole picture down. **Now it st
 > - **One mod per engine file.** Does not work together with mods that replace the shaders `Total_Illumination.cfx` or `HDRPostProcess.cfx`.
 > - **Other light mods:** if a mod such as *Enhanced Global Illumination* already sets one of the same light values, MoodyLight leaves that value to it. You then get a mix that nobody has tested.
 > - **The sky part has no switch.** `mi_off` gives you the game's own light back while you play, but the calmer sky stays until you take the engine file out.
+> - **Light that jumps between bright and dark indoors?** Look for the mod *Enable Async Compute*. With it the bounced light can drop out for a moment while the graphics card is busy. In our test the jumps were gone with its setting off (`e_svoTI_AsyncCompute 0` in the console), so better leave that mod out.
 > - **Tuned on an HDR OLED together with MoodyLUT.** It works without MoodyLUT. It has not been tested on SDR.
 > - **A yard gets darker after two steps?** The game does that with and without this mod: in a few places it takes the open air for a room.
 
