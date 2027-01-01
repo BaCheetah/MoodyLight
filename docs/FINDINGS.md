@@ -667,5 +667,18 @@ Log hut of the charcoal burners' camp near Vrchlicko, camera 2171.93 251.44 54.6
   they start and back to 5.97 about 3 s after they end. So it needs another job on the card, not the processor. In play the game in front at full speed is probably load enough (not measured).
 - The log of the session has ten `WaitForFence(CPU) TIMED OUT` lines; the one of 02:02:16 waited for the second of its three counters, one step behind. A hint at the same thing, not looked into.
 - **With `e_svoTI_AsyncCompute` 0 it is gone** (02:13-02:14, typed into the console in the running game, which takes it live and without -devmode; the same nine blocks, same place, paused, in the background): all nine still, 5.97-5.98, the three with the video decoders too. With 1 those three had gone down to 4.98.
-- **Open**: a look while playing with the game in front at 0; whether MoodyLight makes the jumps stronger at 1 (`mi_off`); what 0 costs in frame time. The switch is back at 1 after a restart as long as that mod is installed.
+- **While playing it stays calm too** (user, 2027-01-01, about 02:55, same hut, the mod switched off in Vortex and the game started again: no line of it in the log any more).
+- **Open**: whether MoodyLight makes the jumps stronger at 1 (`mi_off`); what 0 costs in frame time. The switch is back at 1 after a restart as long as that mod is installed.
 - **It was on in our measurements too**: the mod is in the lists of the bot runs and in the logs since 2026-12-21 at least. Single odd values in sections 31-45 may come from it; medians over many rooms hardly. Measure light with it at 0 from now on, and without other jobs on the graphics card.
+
+## 49. The flicker at the lower left in a talk: most likely a small table lamp, not the door (2027-01-01, 02:57, the user's recording; read from the picture and the level data, NOT tested in the game)
+House next to the hut of section 48 (`house_1s_2r_b1`, our test "inside" at 2182.3 255.9 54.6), talk with a man in armour, camera further back after the choice (2.8-9.4 s of the recording). Mod of section 48 off.
+- **What flickers**: the log wall at the lower left with the stool, 0.45 nits with short peaks up to 1.11 (x2.5), eleven peaks in 6.5 s at irregular distances, each 0.1-0.2 s long. The door frame next to it goes along (correlation 0.94) but only by a few percent, the wall on
+  the right stands still (0.4 %). Before the choice this part of the room is not in the picture.
+- **It is a warm light with a veil in front of the wall**: what comes and goes is redder than the wall (R/G 2.45 against 1.79). Around the stool dark pixels rise x4-5, light ones x1.5, so much of it is added in front; the man, who stands nearer, hardly changes. Light on the wall and in
+  the hazy air before it.
+- **Source, by the level data**: two table lamps `lampTableRusticSmall` 3 m to either side of the player, 2179.4 255.9 53.9 and 2185.3 256.2 54.1, both with the game's flicker style (`nLightStyle` 20, `fAnimationSpeed` 0.2). Which of the two is not known. After the cut to the woman
+  the wall beside her flickers as well (10.8-16.3 nits).
+- **The size is the game's usual one**: a torch in a cave had x2.4-3.4 (MoodyBot FINDINGS 45). It shows here because the wall is dark and the light fills a quarter of the picture.
+- Not the cause by what they change: ParticlesPlus (through the user's local merge) gives the candle flame other numbers and a little smoke of 1-3 cm, not the light. MoodyLight has no dial on lamps.
+- **Left as it is** (user: an odd camera angle). To test if it comes up again: `r_EnableLightStyleAnimationWH` 0 at this place, then back to 1. If the flicker stops, it is the lamp's flicker style. If not: the flame, or the haze itself (the help text of `r_VolumetricFogMinimumLightBulbSize` warns that small lights flicker in the volumetric fog).
